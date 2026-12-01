@@ -83,6 +83,15 @@
 
 ## 5. 环境
 
+**准备 Python 环境**（首次执行；需要 uv：https://docs.astral.sh/uv/）
+
+```bash
+cp .env.example .env          # Windows PowerShell: copy .env.example .env
+uv sync                       # 按 uv.lock 装依赖，自动使用 Python 3.13
+```
+
+> 没有 uv 时可用 `python -m venv .venv` + `pip install -r requirements.txt` 作为备用方案。
+
 **端口**：5433（宿主机）→ 5432（容器内）
 
 **连接串**（`.env` 中的 `DATABASE_URL`）：
@@ -91,7 +100,7 @@
 postgresql://postgres:pyknora123@localhost:5433/pyknora
 ```
 
-**启动**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
+**启动数据库**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
 
 ```bash
 docker compose up -d
@@ -103,16 +112,35 @@ docker compose up -d
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/001_init.sql
 ```
 
-**验证**（Python 脚本，确认 9 张表齐全）：
+**验证数据库**（Python 脚本，确认 9 张表齐全）：
 
 ```bash
-python scripts/check_db.py
+uv run python scripts/check_db.py
 ```
 
 **验证**（psql 命令行，直接查看表清单）：
 
 ```bash
 docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
+```
+
+**跑测试**：
+
+```bash
+uv run pytest -q              # 期望输出 1 passed
+```
+
+**启动服务**：
+
+```bash
+uv run uvicorn app.main:app --port 8000
+# 浏览器或 curl 访问 http://127.0.0.1:8000/health → {"status":"ok"}
+```
+
+**关停**：
+
+```bash
+docker compose down           # 停止数据库容器（数据卷保留）
 ```
 
 ---
