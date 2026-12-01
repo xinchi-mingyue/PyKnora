@@ -143,6 +143,16 @@ uv run uvicorn app.main:app --port 8000
 docker compose down           # 停止数据库容器（数据卷保留）
 ```
 
+**重置数据**（清空全部业务数据，保留表结构；⚠️ 破坏性操作）：
+
+```bash
+docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
+```
+
+> **共享库使用约定**：本组当前共用同一套数据库。执行重置前必须在组内确认"此刻没有人在跑测试或演示"，
+> 否则会清掉别人正在用的数据。各自开发时建议优先使用**本地库**（自己的 `docker compose up -d`），
+> 只在联调时连共享库。
+
 ---
 
 ## 6. 当前状态
