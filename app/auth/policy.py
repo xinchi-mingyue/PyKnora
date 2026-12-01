@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Final
 
 import psycopg
@@ -31,8 +32,8 @@ from fastapi import HTTPException
 from psycopg import Connection
 from starlette.concurrency import run_in_threadpool
 
+import app.config  # noqa: F401  # 导入即加载 .env，把 DATABASE_URL 补进 os.environ
 from app.auth.identity import Principal
-from app.config import resolve_dsn
 from app.repositories.memberships import get_role
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,7 @@ async def _role_without_conn(user_id: str, workspace_id: str) -> str | None:
     """
 
     def _query() -> str | None:
-        with psycopg.connect(resolve_dsn()) as conn:
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             return get_role(conn, user_id, workspace_id)
 
     return await run_in_threadpool(_query)
