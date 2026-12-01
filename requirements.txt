@@ -1,0 +1,20 @@
+# PyKnora Day2 依赖清单
+# 用法：在项目根目录执行
+#   python -m venv .venv
+#   .\.venv\Scripts\Activate.ps1
+#   pip install -r requirements.txt
+#
+# 说明：虚拟环境（.venv）本身不进仓库——它含绝对路径和平台相关二进制，
+#       换台机器就失效。推的是这份清单，各人自己建环境。
+# 建议 Python 3.11 及以上（本项目在 3.14.6 上验证通过）。
+
+# --- Web 框架 ---
+fastapi==0.165.0
+uvicorn==0.55.0
+
+# --- 数据库驱动（binary 版免编译，Windows 装得上）---
+psycopg[binary]==3.3.9
+
+# --- 测试 ---
+pytest==9.2.0
+httpx==0.29.0
