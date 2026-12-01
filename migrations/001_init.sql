@@ -117,6 +117,9 @@ CREATE INDEX IF NOT EXISTS idx_chunks_generation ON indexed_chunks (generation_i
 
 -- 10. 补加循环依赖的复合外键（建表后执行）
 --     documents.current_version_id 必须确实属于同一文档
+--     先 DROP IF EXISTS 再 ADD：ADD CONSTRAINT 本身不支持 IF NOT EXISTS，
+--     不这样写第二次执行会报 "constraint ... already exists"，与文件头"可重复执行"矛盾
+ALTER TABLE documents DROP CONSTRAINT IF EXISTS fk_documents_current_version;
 ALTER TABLE documents ADD CONSTRAINT fk_documents_current_version
     FOREIGN KEY (current_version_id, id)
     REFERENCES document_versions(id, document_id);
