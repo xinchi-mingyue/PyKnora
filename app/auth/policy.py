@@ -174,7 +174,13 @@ async def _role_without_conn(user_id: str, workspace_id: str) -> str | None:
     """
 
     def _query() -> str | None:
-        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        dsn = os.environ.get("DATABASE_URL")
+        if not dsn:
+            raise RuntimeError(
+                "未设置 DATABASE_URL。请在项目根目录建 .env（参考 .env.example），"
+                "内容形如 DATABASE_URL=postgresql://postgres:密码@localhost:5433/pyknora"
+            )
+        with psycopg.connect(dsn) as conn:
             return get_role(conn, user_id, workspace_id)
 
     return await run_in_threadpool(_query)

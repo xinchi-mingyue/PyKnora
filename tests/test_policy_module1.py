@@ -169,6 +169,22 @@ def test_non_member_write_returns_403(ids):
     assert _status(principal, ids["wb"], "document:write") == 403
 
 
+def test_invalid_id_does_not_crash_the_database(ids):
+    """非法 UUID → 按"不存在"处理，**不能**让数据库抛异常变成 500。
+
+    用户可控的路径参数（wid / kid / cid）传进来一个非法 UUID 时，
+    psycopg 会抛 `invalid input syntax for type uuid`。
+    仓储层必须先校验，把它变成"查不到" → 走 404 那条路。
+    """
+    principal = Principal(user_id=ID["user_a"])
+
+    assert _status(principal, "not-a-uuid", "kb:read") == 404
+    assert _status(principal, "99999999-9999-4999-8999-999999999999", "kb:read") == 404
+    # 用户 ID 非法同样不能崩
+    bad_principal = Principal(user_id="not-a-uuid")
+    assert _status(bad_principal, ids["wa"], "kb:read") == 404
+
+
 def test_denied_response_body_has_no_resource_info(ids):
     """被拒时的响应体里不能出现任何资源信息（契约 A2 + 讲义 §8.2）。"""
     principal = Principal(user_id=ID["user_a"])
