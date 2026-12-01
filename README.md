@@ -101,6 +101,9 @@ postgresql://postgres:pyknora123@localhost:5433/pyknora
 ```
 
 **令牌签名密钥**（`.env` 中的 `AUTH_SECRET`）：`AUTH_SECRET` 不设置会退回代码内的开发默认密钥，仅限本地调试；该默认值公开在仓库里，任何人都能用它伪造令牌。生成方法见 `.env.example`。
+
+> `.env` 由 `app/config.py` 在启动时自动加载（只补充、不覆盖已有环境变量），不需要额外的 `--env-file` 参数。
+
 **启动数据库**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
 
 ```bash

@@ -20,6 +20,8 @@ from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
 
+import app.config  # noqa: F401  # 导入即加载 .env，把 AUTH_SECRET 补进 os.environ
+
 logger = logging.getLogger(__name__)
 
 _DEV_DEFAULT_SECRET = "pyknora-dev-secret-CHANGE-ME"
