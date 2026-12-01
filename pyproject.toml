@@ -15,3 +15,10 @@ dependencies = [
 [tool.uv]
 # 本项目是应用而非可安装的库：uv 不应把项目自身装进虚拟环境
 package = false
+
+[tool.pytest.ini_options]
+# 让 `from app.main import app` 在 tests/ 里可用：
+# pytest 默认只把 tests/ 放进 sys.path，项目根需要显式声明。
+pythonpath = ["."]
+testpaths = ["tests"]
+
