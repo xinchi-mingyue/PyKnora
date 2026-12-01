@@ -1,8 +1,20 @@
-# PyKnora Day2 依赖清单
-# 用法：在项目根目录执行
+# PyKnora Day2 依赖清单（无 uv 时的备份方案）
+#
+# 本项目的依赖以 pyproject.toml 为准，精确版本由 uv.lock 锁定。
+#
+# 【推荐】装了 uv 的人：
+#   uv sync
+#   （自动读 .python-version → 3.13，按 uv.lock 装出完全一致的版本）
+#
+# 【备用】没有 uv 的人：
 #   python -m venv .venv
 #   .\.venv\Scripts\Activate.ps1
 #   pip install -r requirements.txt
+#
+# 加新依赖的流程：
+#   1) 改 pyproject.toml 的 dependencies
+#   2) uv lock
+#   3) 同步更新本文件
 #
 # 说明：虚拟环境（.venv）本身不进仓库——它含绝对路径和平台相关二进制，
 #       换台机器就失效。推的是这份清单，各人自己建环境。

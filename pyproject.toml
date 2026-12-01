@@ -1,0 +1,17 @@
+[project]
+name = "pyknora"
+version = "0.1.0"
+description = "PyKnora 可信知识问答系统（P0 工程底座）"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "psycopg[binary]==3.3.9",
+    "pytest==9.2.0",
+    "httpx==0.29.0",
+]
+
+[tool.uv]
+# 本项目是应用而非可安装的库：uv 不应把项目自身装进虚拟环境
+package = false
