@@ -78,7 +78,8 @@ class DocumentVersion:
     source_id: str
     content_sha256: str
     version_no: int
-    parse_status: str  # pending / ready / failed
+    parse_status: str  # pending / processing / ready / failed（processing 为内部态，不对外）
+    failure_reason: str | None  # 2B 回传的失败摘要（契约 B1 #3），成功时为空
     created_at: datetime
 
 

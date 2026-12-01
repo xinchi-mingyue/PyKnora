@@ -2,19 +2,33 @@
 
 契约 C1 的目录清单里没有列出本文件，但 D1 第 9 条要求 GET /citations/{cid}，
 且 AUTH-08/09/10 都依赖它，所以单独成文件。
+
+分工：路由先按议题一取 C 判一次（成员四的活），
+2A 的 `get_citation_content` 内部再判一次（文档已删 → 404），两处都判。
+`cid` = `indexed_chunks.id`（契约议题五）。
 """
 
-from fastapi import APIRouter
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from psycopg import Connection
+
+from app.auth.identity import Principal, get_principal
+from app.auth.policy import require
+from app.db import get_db
+from app.services import citations as citation_service
 
 router = APIRouter(prefix="/citations", tags=["citations"])
 
-# TODO(成员四)：GET /citations/{cid}   打开引用（二次鉴权）   成员且有该引用读权
-#
-#   返回（契约 D3）：chunk_id、document_id、content、source_position、document_name
-#
-# TODO(成员二)：原文真正的读取（按 document_version_id + source_position 取回）在本模块落地；
-#   成员四负责"取之前先 require 一次"，按议题一默认选项 C（两处都判）。
-#
-# 关键约束：
-#   - 不能因为回答里有 chunk_id 就放行（讲义 7.4）。
-#   - 文档已逻辑删除、或成员已被撤权时，旧链接必须拒绝（AUTH-09 / AUTH-10）。
+
+@router.get("/{cid}", summary="打开引用（契约 D1 #9，二次鉴权）")
+async def get_citation(
+    cid: UUID,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> dict:
+    payload = citation_service.get_citation_content(conn, str(cid))
+    # 第一处鉴权：用片段所属的真实工作区，不用 URL 参数
+    await require(principal, payload["workspace_id"], "citation:read")
+    payload.pop("workspace_id")
+    return payload

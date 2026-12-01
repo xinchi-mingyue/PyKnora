@@ -39,4 +39,16 @@ with psycopg.connect(dsn) as conn:
         missing = expected - set(tables)
         if missing:
             raise SystemExit(f"缺少表：{missing}")
-        print("全部 9 张表齐全，数据库可用。")
+        print("全部 9 张表齐全。")
+
+        # 002 迁移：document_versions.failure_reason（2B 回传失败原因必须有落点）
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='document_versions';"
+        )
+        columns = {r[0] for r in cur.fetchall()}
+        if "failure_reason" not in columns:
+            raise SystemExit(
+                "缺少 document_versions.failure_reason：请执行 migrations/002_add_failure_reason.sql"
+            )
+        print("002 迁移已应用（failure_reason 存在），数据库可用。")

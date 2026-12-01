@@ -98,6 +98,18 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _isolated_storage(tmp_path_factory, monkeypatch):
+    """把原文落盘目录指到临时目录。
+
+    否则每跑一次测试都会往仓库 `storage/{wid}/{did}/{vid}/` 里堆文件，
+    几十个用例下来很难分辨哪些是演示数据、哪些是测试垃圾。
+    """
+    from app.services import document_versions
+
+    monkeypatch.setattr(document_versions, "STORAGE_ROOT", tmp_path_factory.mktemp("storage"))
+
+
 @pytest.fixture
 def tokens() -> dict[str, str]:
     """三个测试身份。
