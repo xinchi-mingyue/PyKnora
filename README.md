@@ -132,8 +132,11 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # 期望输出 29 passed, 2 skipped（2 条越权用例等真鉴权）
+uv run pytest -q              # dev 分支期望 402 passed, 2 skipped, 2 xfailed
 ```
+
+> 2 个 xfail 是"代次切换/回滚的 HTTP 入口今天未开放"（AUTH-11 HTTP 侧、E2E-04），属已知范围外。
+> 跑 lint / 覆盖率前先装 CI 工具：`uv sync --group ci`。
 
 **启动服务**：
 
@@ -162,10 +165,26 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 
 ## 6. 当前状态
 
-- Day 1 的六份文档已完成；04 的 51 张任务卡已排进五个阶段，依赖检查结果：51 个节点、67 条硬依赖、0 缺失、0 环、0 阶段倒挂。
-- Day 2 的数据库骨架已完成：9 张表（`001_init.sql`）已应用到 `pyknora` 库，`docker-compose.yml` 已配置（复用卷 `pyknora_pgdata`）。
-- Day 2 的 2A（成员二）已落地：契约 D1 #1–#7 与 #9 的原文读取，含知识库 CRUD、文档导入、版本历史、B4 删除、引用二次鉴权。
-- 契约附录 A（待全组确认）已实现：`POST /documents/{did}/versions`（同内容返回 `unchanged`）、`DELETE /documents/{did}`、`mark_version_status()` 状态回写 + `002` 迁移的 `failure_reason`；`pytest` **29 passed / 2 skipped**。
-- 尚未落地：契约 #8 授权检索（成员四）、KB 详情与失败重试（缺口 G1/G4）、2B 的解析与索引（成员三）、真鉴权（成员一）。
+**Day 2 已完成收口（2026-12-02，集成分支 `dev`）**
+
+| 项 | 状态 |
+|---|---|
+| 数据库 | 9 张表（`001_init.sql`）+ `002_add_failure_reason.sql`；迁移可重复执行 |
+| 成员一 · 身份与权限 | ✅ 签名令牌（HMAC-SHA256 + 有效期）、`require()` 三角色判定、401/403/404 分档 |
+| 成员二 · 知识库与文档 | ✅ 知识库 CRUD、导入、版本链（v1/v2、同内容 unchanged）、B4 四步删除、引用取原文 |
+| 成员三 · 文档处理与索引 | ✅ 解析/切分/增量判定/片段写入；代次 G1/G2 构建、四项校验、原子切换、回滚（数据层） |
+| 成员四 · 检索与引用 | ✅ 授权检索（先限定范围再查）、来源位置、引用二次鉴权 |
+| 成员五 · 骨架与集成 | ✅ 契约 v0.3、测试夹具、AUTH-01～12、E2E 九步、CI、最终集成 |
+| 测试 | **402 passed, 2 skipped, 2 xfailed**（dev 全量，0 failed） |
+| CI | GitHub Actions：`lint`（ruff format/check）、`test`（真实 PG + 迁移幂等 + pytest）、`gitleaks`；任何分支 push 都触发 |
+| 分支模型 | `main` = 组长基线（含 CI）；`dev` = 集成分支；四人 feature 分支保留备查 |
+
+**Day 2 交付文档**（`docs/Day02/`）：`00-波次0契约对齐.md`（v0.3 已签字）、`01-数据流图.md`（定稿）、
+`02-文档与索引版本记录.md`、`03-身份权限矩阵.md`、`04-越权测试报告.md`（汇总）、`05-技术设计与决策.md`（汇总）、
+`06-AI协作记录.md`（五人均已填）、`07-未完成与风险清单.md`、两份交接单（08-2A / 08-2B）、
+每人一份 `个人/成员X-数据流分析.md`。
+
+**今天没做（刻意留到 Day3+，详见 07）**：KB 详情与失败重试接口（G1/G4）、代次切换的 HTTP 入口、
+向量检索与 embedding、三格式上传入口、前端、工作区/成员管理接口；services 层的 SQL 下沉（N2 债务）。
 - 技术选型（Vue / FastAPI / PostgreSQL / pgvector / Docker）**全部是初步建议**，状态见 05，未升级为结论。
 - 下一步：先确认 3.1 的四个口径和第 3 节其余待确认项，再进入 TDD（技术设计）。
