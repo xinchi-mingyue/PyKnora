@@ -67,7 +67,7 @@ C. 不判权限。require() 在路由层调。
     delete_document_chunks(conn, document_id) -> int
         删一份文档在**所有代次、所有版本**里的片段，返回删除行数。
         不带 generation_id 过滤：带上了就只删当前代次，回滚一次内容全回来。
-        2A 在删除四步的第 ② 步调它，交接件见 docs/Day02/07-删除清理交接单.md。
+        2A 在删除四步的第 ② 步调它，交接件见 docs/Day02/08-删除清理交接单.md。
 
 仍为骨架（实现见后续提交；此刻故意留空，避免半成品通过测试）：
     # 给 2A 的唯一入口：吞掉异常，返回 {version_id, status, chunk_count, error}
