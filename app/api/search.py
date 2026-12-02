@@ -31,8 +31,8 @@ async def search(
     wid: str,  # 仅用于路由匹配，不可信（契约 A4）
     kid: str,
     body: SearchRequest,
-    principal: Principal = Depends(get_principal),  # noqa: B008
-    conn: Connection = Depends(get_db),  # noqa: B008
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
 ) -> dict:
     # 1. 查库拿知识库的真实 workspace_id 与 active 代次（不信 URL 里的 wid）
     scope = indexing.get_searchable_scope(conn, kid)
