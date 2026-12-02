@@ -100,6 +100,10 @@ uv sync                       # 按 uv.lock 装依赖，自动使用 Python 3.13
 postgresql://postgres:pyknora123@localhost:5433/pyknora
 ```
 
+**令牌签名密钥**（`.env` 中的 `AUTH_SECRET`）：`AUTH_SECRET` 不设置会退回代码内的开发默认密钥，仅限本地调试；该默认值公开在仓库里，任何人都能用它伪造令牌。生成方法见 `.env.example`。
+
+> `.env` 由 `app/config.py` 在启动时自动加载（只补充、不覆盖已有环境变量），不需要额外的 `--env-file` 参数。
+
 **启动数据库**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
 
 ```bash
@@ -142,6 +146,16 @@ uv run uvicorn app.main:app --port 8000
 ```bash
 docker compose down           # 停止数据库容器（数据卷保留）
 ```
+
+**重置数据**（清空全部业务数据，保留表结构；⚠️ 破坏性操作）：
+
+```bash
+docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
+```
+
+> **共享库使用约定**：本组当前共用同一套数据库。执行重置前必须在组内确认"此刻没有人在跑测试或演示"，
+> 否则会清掉别人正在用的数据。各自开发时建议优先使用**本地库**（自己的 `docker compose up -d`），
+> 只在联调时连共享库。
 
 ---
 

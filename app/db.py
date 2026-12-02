@@ -10,6 +10,8 @@ from collections.abc import Iterator
 import psycopg
 from psycopg import Connection
 
+import app.config  # noqa: F401  # 导入即加载 .env，把缺失的键补进 os.environ
+
 
 def get_db() -> Iterator[Connection]:
     """按请求提供数据库连接。
@@ -26,5 +28,9 @@ def get_db() -> Iterator[Connection]:
     conn = psycopg.connect(dsn)
     try:
         yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
