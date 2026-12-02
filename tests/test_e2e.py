@@ -40,6 +40,7 @@ def require_route(client, template: str) -> None:
 
 # ---------------------------------------------------------------- 清理工具
 
+
 def _purge_kb(kb_id: str) -> None:
     """按契约 §2 B4 的四步顺序删除一个知识库及其全部下游数据。
 
@@ -49,7 +50,9 @@ def _purge_kb(kb_id: str) -> None:
 
     with psycopg.connect(_dsn(), autocommit=True) as conn, conn.cursor() as cur:
         # ① 解开 documents → document_versions
-        cur.execute("UPDATE documents SET current_version_id = NULL WHERE kb_id = %s", (kb_id,))
+        cur.execute(
+            "UPDATE documents SET current_version_id = NULL WHERE kb_id = %s", (kb_id,)
+        )
         # ② 删片段
         cur.execute(
             "DELETE FROM indexed_chunks WHERE document_version_id IN ("
@@ -92,6 +95,7 @@ def new_kb(client, tokens, ids):
 
 # ---------------------------------------------------------------- Step 1-3
 
+
 def test_e2e_01_create_upload_search(client, tokens, ids, new_kb):
     """Step 1-3：建库 → 上传 v1 → 检索能找到内容和来源。"""
     kb_id, _ = new_kb
@@ -127,6 +131,7 @@ def test_e2e_01_create_upload_search(client, tokens, ids, new_kb):
 
 # ---------------------------------------------------------------- Step 4
 
+
 def test_e2e_02_duplicate_upload(client, tokens, ids, new_kb):
     """Step 4：同一内容再提交一次 → 不重复发布（契约 B3 / 附录 A G2）。"""
     require_route(client, "/documents/{did}/versions")
@@ -152,6 +157,7 @@ def test_e2e_02_duplicate_upload(client, tokens, ids, new_kb):
 
 # ---------------------------------------------------------------- Step 5
 
+
 def test_e2e_03_update_to_v2(client, tokens, ids, new_kb):
     """Step 5：提交修改后的内容 → 生成 v2，检索只返回当前版本。"""
     require_route(client, "/documents/{did}/versions")
@@ -160,16 +166,26 @@ def test_e2e_03_update_to_v2(client, tokens, ids, new_kb):
     headers = {"Authorization": tokens["user_a"]}
 
     v1 = client.post(
-        url, headers=headers,
-        json={"filename": "travel_policy.md", "content": "住宿上限每天 500 元。", "source_type": "upload"},
+        url,
+        headers=headers,
+        json={
+            "filename": "travel_policy.md",
+            "content": "住宿上限每天 500 元。",
+            "source_type": "upload",
+        },
     )
     assert v1.status_code in (200, 201, 202)
     doc_id = v1.json()["document_id"]
 
     # 换内容 = 新版本，走附录 A 的 G2 入口，不另建文档
     v2 = client.post(
-        f"/documents/{doc_id}/versions", headers=headers,
-        json={"filename": "travel_policy.md", "content": "住宿上限每天 600 元。", "source_type": "upload"},
+        f"/documents/{doc_id}/versions",
+        headers=headers,
+        json={
+            "filename": "travel_policy.md",
+            "content": "住宿上限每天 600 元。",
+            "source_type": "upload",
+        },
     )
     assert v2.status_code in (200, 201, 202)
 
@@ -187,6 +203,7 @@ def test_e2e_03_update_to_v2(client, tokens, ids, new_kb):
 
 
 # ---------------------------------------------------------------- Step 6 & 9
+
 
 def test_e2e_04_generation_switch_and_rollback(client, tokens, ids, new_kb):
     """Step 6 + 9：构建 G2、切换、回滚；回滚不恢复已删除内容。
@@ -223,6 +240,7 @@ def test_e2e_04_generation_switch_and_rollback(client, tokens, ids, new_kb):
 
 # ---------------------------------------------------------------- Step 7
 
+
 def test_e2e_05_cross_workspace_denied(client, tokens, ids, new_kb):
     """Step 7：B 工作区用户用各种 ID 访问 A，全部被拒。"""
     kb_id, _ = new_kb
@@ -235,12 +253,18 @@ def test_e2e_05_cross_workspace_denied(client, tokens, ids, new_kb):
         ("DELETE", f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}"),
     ]
     for method, url in attempts:
-        r = client.request(method, url, headers=headers, json={"query": "x"} if method == "POST" else None)
+        r = client.request(
+            method,
+            url,
+            headers=headers,
+            json={"query": "x"} if method == "POST" else None,
+        )
         assert r.status_code in (403, 404), f"{method} {url} 未被拒绝：{r.status_code}"
         assert ids["secret_marker"] not in r.text
 
 
 # ---------------------------------------------------------------- Step 8
+
 
 def test_e2e_06_delete_then_old_citation(client, tokens, ids, new_kb):
     """Step 8：删除文档后，旧引用不能再读出内容。"""
@@ -251,7 +275,11 @@ def test_e2e_06_delete_then_old_citation(client, tokens, ids, new_kb):
     up = client.post(
         f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/documents",
         headers=headers,
-        json={"filename": "to_delete.md", "content": "待删除的制度内容。", "source_type": "upload"},
+        json={
+            "filename": "to_delete.md",
+            "content": "待删除的制度内容。",
+            "source_type": "upload",
+        },
     )
     doc_id = up.json()["document_id"]
 
@@ -263,7 +291,9 @@ def test_e2e_06_delete_then_old_citation(client, tokens, ids, new_kb):
     chunk_id = s.json()["items"][0]["chunk_id"]
 
     # 删除文档
-    d = client.delete(f"/documents/{doc_id}", headers={"Authorization": tokens["admin_a"]})
+    d = client.delete(
+        f"/documents/{doc_id}", headers={"Authorization": tokens["admin_a"]}
+    )
     assert d.status_code in (200, 204)
 
     # 旧引用应失效

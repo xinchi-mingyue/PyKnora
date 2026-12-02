@@ -1,4 +1,5 @@
 """验证 Python 能连上 Day2 数据库，并确认 9 张表都存在。"""
+
 import os
 from pathlib import Path
 
@@ -32,9 +33,15 @@ with psycopg.connect(dsn) as conn:
             print("  -", t)
 
         expected = {
-            "workspaces", "users", "memberships", "knowledge_bases",
-            "documents", "sources", "document_versions",
-            "index_generations", "indexed_chunks",
+            "workspaces",
+            "users",
+            "memberships",
+            "knowledge_bases",
+            "documents",
+            "sources",
+            "document_versions",
+            "index_generations",
+            "indexed_chunks",
         }
         missing = expected - set(tables)
         if missing:

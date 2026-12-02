@@ -15,10 +15,7 @@ from app.config import load_env_file
 def test_load_env_file_sets_missing_keys(tmp_path):
     env = tmp_path / ".env"
     env.write_text(
-        "# 注释行\n"
-        "\n"
-        "PYKNORA_TEST_A=hello\n"
-        "PYKNORA_TEST_B='quoted'\n",
+        "# 注释行\n\nPYKNORA_TEST_A=hello\nPYKNORA_TEST_B='quoted'\n",
         encoding="utf-8",
     )
 

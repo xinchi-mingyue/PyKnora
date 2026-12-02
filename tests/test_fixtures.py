@@ -10,10 +10,17 @@ from tests.conftest import ID, SECRET_MARKER
 def test_ids_fixture_seeded(ids):
     """夹具应返回完整的一套 ID。"""
     required = [
-        "wa", "wb", "kb_a", "kb_b",
-        "doc_a", "doc_b", "doc_deleted",
-        "chunk_a", "chunk_b",
-        "citation_b", "deleted_citation",
+        "wa",
+        "wb",
+        "kb_a",
+        "kb_b",
+        "doc_a",
+        "doc_b",
+        "doc_deleted",
+        "chunk_a",
+        "chunk_b",
+        "citation_b",
+        "deleted_citation",
     ]
     for key in required:
         assert ids.get(key), f"ids 缺少 {key}"

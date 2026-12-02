@@ -84,9 +84,7 @@ def _dsn() -> str:
         for line in env_path.read_text(encoding="utf-8").splitlines():
             if line.startswith("DATABASE_URL="):
                 return line.split("=", 1)[1].strip()
-    raise RuntimeError(
-        "未找到 DATABASE_URL：请设置环境变量，或确认项目根目录存在 .env"
-    )
+    raise RuntimeError("未找到 DATABASE_URL：请设置环境变量，或确认项目根目录存在 .env")
 
 
 def _sha(text: str) -> str:
@@ -107,9 +105,9 @@ def tokens() -> dict[str, str]:
     令牌由服务端签发，要用户 ID 请直接用 `ID[...]`，不要从令牌反解。
     """
     return {
-        "user_a": f"Bearer {issue_token(ID['user_a'])}",       # 工作区 A 的 contributor
-        "admin_a": f"Bearer {issue_token(ID['admin_a'])}",     # 工作区 A 的 admin
-        "user_b": f"Bearer {issue_token(ID['user_b'])}",       # 工作区 B 的 reader
+        "user_a": f"Bearer {issue_token(ID['user_a'])}",  # 工作区 A 的 contributor
+        "admin_a": f"Bearer {issue_token(ID['admin_a'])}",  # 工作区 A 的 admin
+        "user_b": f"Bearer {issue_token(ID['user_b'])}",  # 工作区 B 的 reader
     }
 
 
