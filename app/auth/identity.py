@@ -74,10 +74,15 @@ def issue_token(user_id: str, ttl_seconds: int = 3600) -> str:
     return f"{payload}.{_sign(payload, _get_secret())}"
 
 
-async def get_principal(authorization: str | None = Header(None)) -> Principal:
+async def get_principal(authorization: str = Header("")) -> Principal:
     """从 ``Authorization: Bearer <token>`` 解析出 Principal。
 
     验签和验有效期都通过才返回；缺失、格式错误、签名不对、已过期一律 401（不返回 422）。
+
+    为什么是 `str = Header("")` 而不是 `str | None = Header(None)`：
+    后者生成的 OpenAPI 是 `anyOf: [string, null]`，Swagger UI 不会把这种可空 header
+    真正发出去——页面上填了令牌也仍然 401。改成普通字符串、缺省空串后，
+    `/docs` 的 Try it out 能正常携带该头；空串仍按"缺少 Authorization 头"处理。
 
     ``Bearer`` 前缀**可有可无、也可重复**：
       - 夹具 ``tokens`` 返回的是完整头值 ``"Bearer <token>"``；
