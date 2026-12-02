@@ -82,12 +82,12 @@ from dataclasses import dataclass
 from app.services.parsing import Block
 
 __all__ = [
+    "DEFAULT_MAX_CHARS",
+    "DEFAULT_MIN_CHARS",
+    "DEFAULT_OVERLAP",
     "Chunk",
     "ChunkingError",
     "split",
-    "DEFAULT_MAX_CHARS",
-    "DEFAULT_OVERLAP",
-    "DEFAULT_MIN_CHARS",
 ]
 
 DEFAULT_MAX_CHARS = 400

@@ -21,7 +21,7 @@ AUTH-08 / AUTH-10、成员二的接口测试都依赖着，我往里面插版本
 
 import os
 from dataclasses import FrozenInstanceError
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -133,10 +133,12 @@ def _new_document(conn, label: str, *, deleted: bool = False) -> tuple[str, str]
 
 
 def _now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
-def _add_version(conn, doc: str, src: str, sha: str, no: int, status: str = "ready") -> str:
+def _add_version(
+    conn, doc: str, src: str, sha: str, no: int, status: str = "ready"
+) -> str:
     """【测试替身·扮演 2A】插一个版本行。真实链路里 version_no 与 parse_status 都由 2A 决定。"""
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(

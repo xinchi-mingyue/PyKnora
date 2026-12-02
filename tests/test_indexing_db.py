@@ -151,8 +151,14 @@ def _new_document(conn, label: str) -> tuple[str, str, str]:
     return kb, src, doc
 
 
-def _new_generation(conn, kb: str, no: int = 1, *, status: str = "active",
-                    fingerprint: str = "cfg-default") -> str:
+def _new_generation(
+    conn,
+    kb: str,
+    no: int = 1,
+    *,
+    status: str = "active",
+    fingerprint: str = "cfg-default",
+) -> str:
     """【测试替身·扮演代次脚本】插一代索引。"""
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
@@ -246,7 +252,7 @@ def test_positions_survive_the_round_trip(conn):
 
     for chunk_no, content, position in rows:
         pos = json.loads(position)
-        assert DOC_TEXT[pos["char_start"]:pos["char_end"]] == content, (
+        assert DOC_TEXT[pos["char_start"] : pos["char_end"]] == content, (
             f"第 {chunk_no} 片按位置切回原文对不上"
         )
 
@@ -280,7 +286,7 @@ def test_twenty_chunks_round_trip(conn):
     checked = 0
     for chunk_no, content, position in rows:
         pos = json.loads(position)
-        assert LONG_TEXT[pos["char_start"]:pos["char_end"]] == content, (
+        assert LONG_TEXT[pos["char_start"] : pos["char_end"]] == content, (
             f"第 {chunk_no} 片按位置切回原文对不上"
         )
         checked += 1
@@ -415,7 +421,9 @@ def test_writes_into_building_generation(conn):
     """G2 构建期的 status='building' 必须允许写入——这是它的主要用途。"""
     gen, ver = _setup(conn, "building")
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = 'building' WHERE id = %s", (gen,))
+        cur.execute(
+            "UPDATE index_generations SET status = 'building' WHERE id = %s", (gen,)
+        )
 
     assert (
         index_version(
@@ -628,7 +636,9 @@ def test_zero_chunks_raises(conn, monkeypatch):
     assert _count(conn, gen, ver) == 0
 
 
-@pytest.mark.parametrize("numbers", [(1, 2, 2, 3), (1, 2, 4), (0, 1, 2), (2, 1)], ids=str)
+@pytest.mark.parametrize(
+    "numbers", [(1, 2, 2, 3), (1, 2, 4), (0, 1, 2), (2, 1)], ids=str
+)
 def test_bad_chunk_numbers_raise_before_writing(conn, monkeypatch, numbers):
     """片号重复/跳号 → 写之前就抛，一行都不落。
 
