@@ -77,15 +77,37 @@ jobs:
           echo "PostgreSQL 30 次探测仍未就绪" >&2
           exit 1
 
-      - name: 应用迁移（第一遍）
+      - name: 应用迁移（按文件名顺序，跑完 migrations/ 下全部 .sql）
+        # 不能只写死 001：2A 后来加了 002（failure_reason），只跑 001 会让
+        # 所有涉及版本状态的用例报 "column failure_reason does not exist"。
+        # 以后再加 003/004 也不用改这里。
         run: |
-          docker exec -i ${{ job.services.postgres.id }} \
-            psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < migrations/001_init.sql
+          set -e
+          shopt -s nullglob
+          files=(migrations/*.sql)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "migrations/ 下没有 .sql 文件" >&2
+            exit 1
+          fi
+          for f in $(printf '%s\n' "${files[@]}" | sort); do
+            echo "→ 应用 $f"
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
 
-      - name: 幂等性验证（第二遍必须同样成功）
+      - name: 幂等性验证（全部迁移再跑一遍必须同样成功）
         run: |
-          docker exec -i ${{ job.services.postgres.id }} \
-            psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < migrations/001_init.sql
+          set -e
+          for f in $(ls migrations/*.sql | sort); do
+            echo "→ 重放 $f"
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
+
+      - name: 校验表结构（9 张表 + 002 的列）
+        # check_db.py 会同时校验 9 张表与 document_versions.failure_reason，
+        # 迁移漏跑一步就直接红在这里，而不是等到用例里报 UndefinedColumn。
+        run: uv run python scripts/check_db.py
 
       - name: mypy 摸底（第一版不作门禁）
         continue-on-error: true

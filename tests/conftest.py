@@ -220,6 +220,10 @@ def ids() -> dict[str, str]:
     return {
         "wa": ID["wa"],
         "wb": ID["wb"],
+        # 用户 ID：越权用例（如 AUTH-12）要在请求体里伪造 user_id，需要拿到真值
+        "user_a": ID["user_a"],
+        "admin_a": ID["admin_a"],
+        "user_b": ID["user_b"],
         "kb_a": ID["kb_a"],
         "kb_b": ID["kb_b"],
         "doc_a": ID["doc_a"],
