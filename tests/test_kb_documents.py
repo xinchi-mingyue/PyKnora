@@ -166,7 +166,12 @@ def test_delete_kb_cascades_documents(client, tokens, ids):
 
 
 def test_citation_returns_content(client, tokens, ids):
-    response = client.get(f"/citations/{ids['citation_b']}", headers=_headers(tokens))
+    # chunk_b 属于工作区 B，必须用 B 的成员打开。用 A 的 admin 会先被越权拦成 404，
+    # 那样测到的是权限而不是"能否取到正文"——真鉴权合入后才会暴露这一点。
+    response = client.get(
+        f"/citations/{ids['citation_b']}",
+        headers={"Authorization": tokens["user_b"]},
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["chunk_id"] == ids["citation_b"]
@@ -176,8 +181,11 @@ def test_citation_returns_content(client, tokens, ids):
 
 
 def test_deleted_document_citation_is_404(client, tokens, ids):
+    # deleted_citation 同样属于 B 工作区：用 B 的成员访问，404 才是"文档已删"造成的，
+    # 而不是"A 区用户无权访问 B 区"造成的（否则这条用例在真鉴权下会假通过）。
     response = client.get(
-        f"/citations/{ids['deleted_citation']}", headers=_headers(tokens)
+        f"/citations/{ids['deleted_citation']}",
+        headers={"Authorization": tokens["user_b"]},
     )
     assert response.status_code == 404
     # 拒绝时不得带出 B 工作区的任何正文标记
