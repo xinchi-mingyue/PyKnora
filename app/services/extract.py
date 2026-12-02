@@ -205,8 +205,23 @@ def _decode_text(data: bytes) -> str:
 
 _HTML_SKIP = {"script", "style", "head"}
 _HTML_BLOCK = {
-    "p", "div", "br", "li", "tr", "td", "th", "section", "article",
-    "table", "ul", "ol", "pre", "blockquote", "hr", "body", "html",
+    "p",
+    "div",
+    "br",
+    "li",
+    "tr",
+    "td",
+    "th",
+    "section",
+    "article",
+    "table",
+    "ul",
+    "ol",
+    "pre",
+    "blockquote",
+    "hr",
+    "body",
+    "html",
 }
 _HTML_HEADING = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
 
@@ -262,7 +277,7 @@ def _extract_html(data: bytes) -> str:
     try:
         parser.feed(html)
         parser.close()
-    except Exception as exc:  # noqa: BLE001 —— 结构损坏统一转成可读中文
+    except Exception as exc:
         raise ParseError(f"HTML 结构解析失败：{type(exc).__name__}") from exc
 
     text = _tidy("".join(parser.parts), strip_lines=True)
@@ -298,7 +313,9 @@ def _extract_docx(data: bytes) -> str:
             payload = archive.read("word/document.xml")
     except KeyError as exc:
         # zip 能打开但不是 docx（比如把 .doc 改了扩展名）
-        raise ParseError("这个 .docx 里没有 word/document.xml，可能不是有效的 Word 文件") from exc
+        raise ParseError(
+            "这个 .docx 里没有 word/document.xml，可能不是有效的 Word 文件"
+        ) from exc
     except zipfile.BadZipFile as exc:
         raise ParseError("这个 .docx 无法作为 zip 打开，文件可能已损坏") from exc
 
@@ -382,15 +399,15 @@ def _extract_pdf(data: bytes) -> tuple[str, tuple[int, ...]]:
 
     try:
         reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted:
-            # 很多 PDF 只有"权限密码"（禁止编辑），空密码就能解；
-            # 解不开才是真的需要用户输密码。
-            if not reader.decrypt(""):
-                raise ParseError("PDF 已加密，请先解除密码后再导入")
+        # 很多 PDF 只有"权限密码"（禁止编辑），空密码就能解；
+        # 解不开才是真的需要用户输密码。
+        # 短路求值保证：未加密时不会去调用 decrypt()。
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise ParseError("PDF 已加密，请先解除密码后再导入")
         pages = reader.pages
     except ParseError:
         raise
-    except Exception as exc:  # noqa: BLE001 —— 不把 pypdf 的英文堆栈透给用户
+    except Exception as exc:
         raise ParseError(f"PDF 无法解析：{type(exc).__name__}") from exc
 
     pieces: list[str] = []
@@ -400,7 +417,7 @@ def _extract_pdf(data: bytes) -> tuple[str, tuple[int, ...]]:
         starts.append(cursor)
         try:
             raw = page.extract_text() or ""
-        except Exception as exc:  # noqa: BLE001 —— 单页坏了不拖垮整份
+        except Exception as exc:
             raise ParseError(f"PDF 第 {len(starts)} 页无法提取文字") from exc
         piece = _tidy(raw, strip_lines=True)
         pieces.append(piece)
@@ -410,8 +427,7 @@ def _extract_pdf(data: bytes) -> tuple[str, tuple[int, ...]]:
 
     if not text.strip():
         raise EmptyDocument(
-            "PDF 中没有可提取的文字，可能是扫描件（需要 OCR），"
-            "或整份文件都是图片"
+            "PDF 中没有可提取的文字，可能是扫描件（需要 OCR），或整份文件都是图片"
         )
     return text, tuple(starts)
 

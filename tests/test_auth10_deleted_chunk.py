@@ -75,7 +75,9 @@ def _connect(**kwargs):
     try:
         return psycopg.connect(_dsn(), connect_timeout=3, **kwargs)
     except Exception as exc:  # 数据库没起：跳过而不是失败，但要在报告里看得见
-        pytest.skip(f"数据库不可用，AUTH-10 数据层用例跳过：{type(exc).__name__}: {exc}")
+        pytest.skip(
+            f"数据库不可用，AUTH-10 数据层用例跳过：{type(exc).__name__}: {exc}"
+        )
 
 
 @pytest.fixture
@@ -138,14 +140,17 @@ def _new_doc(conn, ws: str, kb: str, label: str) -> tuple[str, str]:
 def _new_generation(conn, kb: str, status: str) -> str:
     gen = start_generation(conn, kb, config_fingerprint(CFG))
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
     return gen
 
 
 def _set_pointer(conn, kb: str, gen: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s", (gen, kb)
+            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s",
+            (gen, kb),
         )
 
 
@@ -390,5 +395,7 @@ def test_rollback_cannot_resurrect_when_cleanup_was_skipped(conn):
     _soft_delete(conn, doc_gone)  # 故意不调 delete_document_chunks
     rollback_generation(conn, kb, g1)
 
-    assert _read_raw(conn, cid_g1_gone) is not None, "对照组：片段确实还在，这一条测的是过滤"
+    assert _read_raw(conn, cid_g1_gone) is not None, (
+        "对照组：片段确实还在，这一条测的是过滤"
+    )
     assert _read_citation(conn, cid_g1_gone) is None, "漏清理 + 回滚 = 越权，过滤没挡住"

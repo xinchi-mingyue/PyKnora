@@ -59,7 +59,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.services.index_migration import (  # noqa: E402
+from app.services.index_migration import (
     activate_generation,
     config_fingerprint,
     fill_generation,
@@ -67,7 +67,7 @@ from app.services.index_migration import (  # noqa: E402
     start_generation,
     validate_generation,
 )
-from app.services.indexing import DEFAULT_CHUNK_CFG  # noqa: E402
+from app.services.indexing import DEFAULT_CHUNK_CFG
 
 EXIT_OK = 0
 EXIT_PARAM = 1
@@ -237,9 +237,7 @@ def _text_source_error(args) -> str | None:
     return None
 
 
-def _resolve_items(
-    conn, kb_id: str, explicit: list[str] | None, use_fixtures: bool
-):
+def _resolve_items(conn, kb_id: str, explicit: list[str] | None, use_fixtures: bool):
     """返回 [(version_id, text)]；顺带把配对表打出来供核对。
 
     两个来源互斥，且必须由调用方点名：
@@ -259,9 +257,7 @@ def _resolve_items(
         items = []
         for spec in explicit:
             if "=" not in spec:
-                raise ValueError(
-                    f"--text 的格式是 <version_id>=<path>，收到 {spec!r}"
-                )
+                raise ValueError(f"--text 的格式是 <version_id>=<path>，收到 {spec!r}")
             version_id, raw_path = spec.split("=", 1)
             path = Path(raw_path)
             if not path.is_absolute():
@@ -526,9 +522,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--kb", required=True, help="知识库 UUID")
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--build", action="store_true", help="新建一代并校验到 ready（不激活）")
+    action.add_argument(
+        "--build", action="store_true", help="新建一代并校验到 ready（不激活）"
+    )
     action.add_argument("--to", metavar="GEN_ID", help="把指定代次切上线（只认 ready）")
-    action.add_argument("--rollback", action="store_true", help="切回最近一个 retired 代次")
+    action.add_argument(
+        "--rollback", action="store_true", help="切回最近一个 retired 代次"
+    )
 
     parser.add_argument(
         "--text",
@@ -541,7 +541,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="用 tests/fixtures 下三份夹具自动配对（只验证脚本本身，会打印警告）",
     )
-    parser.add_argument("--max-chars", type=int, help="覆盖切分长度（默认取 DEFAULT_CHUNK_CFG）")
+    parser.add_argument(
+        "--max-chars", type=int, help="覆盖切分长度（默认取 DEFAULT_CHUNK_CFG）"
+    )
     parser.add_argument("--overlap", type=int, help="覆盖片段重叠字数")
     parser.add_argument("--min-chars", type=int, help="覆盖尾片合并阈值")
     parser.add_argument("--dry-run", action="store_true", help="只打印将做什么，不改库")

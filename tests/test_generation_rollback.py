@@ -135,7 +135,9 @@ def _new_generation(conn, kb: str, status: str = "building") -> str:
 
 def _set_status(conn, gen: str, status: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
 
 
 def _status(conn, gen: str) -> str:
@@ -147,7 +149,8 @@ def _status(conn, gen: str) -> str:
 def _pointer(conn, kb: str):
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
-            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s", (kb,)
+            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
+            (kb,),
         )
         return cur.fetchone()[0]
 
@@ -155,13 +158,16 @@ def _pointer(conn, kb: str):
 def _set_pointer(conn, kb: str, gen) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s", (gen, kb)
+            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s",
+            (gen, kb),
         )
 
 
 def _count_chunks(conn, gen: str) -> int:
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute("SELECT count(*) FROM indexed_chunks WHERE generation_id = %s", (gen,))
+        cur.execute(
+            "SELECT count(*) FROM indexed_chunks WHERE generation_id = %s", (gen,)
+        )
         return cur.fetchone()[0]
 
 
@@ -319,7 +325,9 @@ def test_rollback_rejects_generation_of_other_kb(conn):
 def test_rollback_rejects_deleted_knowledge_base(conn):
     _, kb, g1, _, _ = _post_activation_state(conn, "deleted")
     with conn.cursor() as cur:
-        cur.execute("UPDATE knowledge_bases SET deleted_at = now() WHERE id = %s", (kb,))
+        cur.execute(
+            "UPDATE knowledge_bases SET deleted_at = now() WHERE id = %s", (kb,)
+        )
 
     with pytest.raises(GenerationStateError, match="已逻辑删除"):
         rollback_generation(conn, kb, g1)
@@ -372,11 +380,10 @@ def test_rollback_is_reverted_by_savepoint_rollback(conn):
     class Boom(Exception):
         pass
 
-    with pytest.raises(Boom):
-        with conn.transaction():  # 已有事务 → 只建 SAVEPOINT
-            rollback_generation(conn, kb, g1)
-            assert _pointer(conn, kb) == g1  # 事务内已生效
-            raise Boom
+    with pytest.raises(Boom), conn.transaction():  # 已有事务 → 只建 SAVEPOINT
+        rollback_generation(conn, kb, g1)
+        assert _pointer(conn, kb) == g1  # 事务内已生效
+        raise Boom
 
     assert _pointer(conn, kb) == g2, "回滚到保存点后指针必须回到 G2"
     assert _status(conn, g1) == "retired"

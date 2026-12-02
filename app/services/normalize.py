@@ -83,7 +83,7 @@ from __future__ import annotations
 
 import hashlib
 
-__all__ = ["BOM", "EMPTY_SHA256", "NormalizeError", "normalize", "content_sha256"]
+__all__ = ["BOM", "EMPTY_SHA256", "NormalizeError", "content_sha256", "normalize"]
 
 BOM = "\ufeff"
 

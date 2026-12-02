@@ -154,11 +154,11 @@ SUCCESS_PARSE_STATUSES: frozenset[str] = frozenset({"ready", "succeeded"})
 Status = Literal["new", "unchanged", "updated"]
 
 __all__ = [
+    "DEFAULT_CHUNK_CFG",
+    "SUCCESS_PARSE_STATUSES",
     "Decision",
     "IndexWriteError",
     "Status",
-    "SUCCESS_PARSE_STATUSES",
-    "DEFAULT_CHUNK_CFG",
     "decide",
     "delete_document_chunks",
     "index_version",
@@ -206,8 +206,7 @@ class Decision:
         2A 必须看 is_settled 再决定是"直接返回"还是"复用这个版本重试"。
         """
         return (
-            self.status == "unchanged"
-            and self.parse_status in SUCCESS_PARSE_STATUSES
+            self.status == "unchanged" and self.parse_status in SUCCESS_PARSE_STATUSES
         )
 
 
@@ -606,7 +605,7 @@ def process_version(
     raise NotImplementedError(
         "process_version 的上游还没接上：需要 2A 的 POST /documents 提供真实 "
         "version_id 与正文（契约 B1 交接①）。在此之前调用必然失败——这是刻意的，"
-        "不返回假结果，避免在 document_versions 里留下\"状态成功、片段为零\"的脏数据。"
+        '不返回假结果，避免在 document_versions 里留下"状态成功、片段为零"的脏数据。'
         f" 收到入参：version_id={version_id!r}, filename={filename!r}, "
         f"generation_id={generation_id!r}, "
         f"parsed_text={len(parsed_text) if isinstance(parsed_text, str) else '（非字符串）'}。"
@@ -681,11 +680,12 @@ def _check_chunk_numbers(chunks: list[Chunk]) -> None:
     为什么用逐位比对而不是 `len(set(numbers)) == len(numbers)`：后者只能发现重复，
     发现不了跳号（1,2,4 也是"唯一"的），而跳号同样意味着有内容没写进去。
     """
-    for index, (got, want) in enumerate(zip(chunks, range(1, len(chunks) + 1)), start=1):
+    for index, (got, want) in enumerate(
+        zip(chunks, range(1, len(chunks) + 1)), start=1
+    ):
         if got.chunk_no != want:
             raise IndexWriteError(
                 f"第 {index} 片的 chunk_no 是 {got.chunk_no}，应为 {want}。"
                 "片号重复或跳号会让 ON CONFLICT DO NOTHING 静默吞掉片段，"
                 "返回行数会比实际内容少"
             )
-

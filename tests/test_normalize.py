@@ -28,7 +28,9 @@ from app.services.normalize import (
 )
 
 # S8 的三段样例：同一内容的三种「保存形态」
-S8_A = "\ufeff# 标题\r\n\r\n金额 500 元（含税）  \r\n"  # BOM + CRLF + 行尾空格 + 全角括号
+S8_A = (
+    "\ufeff# 标题\r\n\r\n金额 500 元（含税）  \r\n"  # BOM + CRLF + 行尾空格 + 全角括号
+)
 S8_B = "# 标题\n\n金额 500 元(含税)\n"  # 干净形态
 S8_C = "# 标题\n\n金额 500 元（含税）"  # 无行尾空格、无结尾换行
 
@@ -96,9 +98,9 @@ def test_hash_format_is_lowercase_hex_64():
 # 二、跨平台：源码里不许有平台依赖
 # ---------------------------------------------------------------------------
 
-_SOURCE = (Path(__file__).parent.parent / "app" / "services" / "normalize.py").read_text(
-    encoding="utf-8"
-)
+_SOURCE = (
+    Path(__file__).parent.parent / "app" / "services" / "normalize.py"
+).read_text(encoding="utf-8")
 _TREE = ast.parse(_SOURCE)
 
 
@@ -227,7 +229,13 @@ def test_chinese_numbering_is_preserved():
     这条是「不用 NFKC」的可执行证据。NFKC 会把 ① 变成 1、㈠ 变成 (一)、
     Ⅳ 变成 IV，而条款编号正是用户提问时会输入的东西。
     """
-    for text in ("①②③", "㈠", "Ⅳ", "一、二、三、", "（一）（二）".replace("（", "〔").replace("）", "〕")):
+    for text in (
+        "①②③",
+        "㈠",
+        "Ⅳ",
+        "一、二、三、",
+        "（一）（二）".replace("（", "〔").replace("）", "〕"),
+    ):
         assert normalize(text) == text, f"{text!r} 被改写了 → {normalize(text)!r}"
 
 
@@ -267,7 +275,10 @@ def test_empty_text_hashes_to_empty_digest():
     """
     assert normalize("") == ""
     assert content_sha256("") == EMPTY_SHA256
-    assert EMPTY_SHA256 == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    assert (
+        EMPTY_SHA256
+        == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    )
 
 
 def test_whitespace_only_text_normalizes_to_empty():

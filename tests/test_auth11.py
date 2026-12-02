@@ -91,9 +91,7 @@ SECRET_DOC = (
     "# 财务管理制度\n\n## 1. 保密要求\n\n"
     f"{SECRET_MARKER}：财务部专用制度，外部工作区不得读取。\n"
 )
-NORMAL_DOC = (
-    "# 印章管理办法\n\n## 1. 用印申请\n\n用印需部门负责人审批，登记后用印。\n"
-)
+NORMAL_DOC = "# 印章管理办法\n\n## 1. 用印申请\n\n用印需部门负责人审批，登记后用印。\n"
 
 # 探针用的固定 ID：来自 conftest 的 ID 表，换成别的值就探不到真实成员关系
 _PROBE_USER_A = "aaaa0000-0000-4000-8000-000000000001"
@@ -181,7 +179,9 @@ def _new_doc(conn, ws: str, kb: str, label: str) -> tuple[str, str]:
 def _set_status(conn, gen: str, status: str) -> None:
     """绕过状态机直接改状态：只为把代次摆到用例需要的起点。"""
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
 
 
 def _status(conn, gen: str) -> str:
@@ -193,14 +193,17 @@ def _status(conn, gen: str) -> str:
 def _pointer(conn, kb: str):
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
-            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s", (kb,)
+            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
+            (kb,),
         )
         return cur.fetchone()[0]
 
 
 def _workspace_of(conn, kb: str) -> str:
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute("SELECT workspace_id::text FROM knowledge_bases WHERE id = %s", (kb,))
+        cur.execute(
+            "SELECT workspace_id::text FROM knowledge_bases WHERE id = %s", (kb,)
+        )
         return cur.fetchone()[0]
 
 
@@ -465,7 +468,9 @@ def test_secret_text_is_nowhere_after_delete_and_rollback(conn):
     只要正文还在，这条也会红。
     """
     _, kb, g1, g2, doc_s, *_ = _activated_state(conn, "scan")
-    assert _compliant_hits(conn, g1, _workspace_of(conn, kb)) > 0, "删之前必须真的能搜到"
+    assert _compliant_hits(conn, g1, _workspace_of(conn, kb)) > 0, (
+        "删之前必须真的能搜到"
+    )
 
     delete_document_chunks(conn, doc_s)
     rollback_generation(conn, kb, g1)
@@ -570,7 +575,9 @@ def _missing_deps() -> list[str]:
     if not any(p.endswith("/search") for p in paths):
         reasons.append("POST .../search 未实现（app/api/search.py 里只有 TODO）")
     if not any(p.startswith("/citations/{") for p in paths):
-        reasons.append("GET /citations/{cid} 未实现（app/api/citations.py 里只有 TODO）")
+        reasons.append(
+            "GET /citations/{cid} 未实现（app/api/citations.py 里只有 TODO）"
+        )
     return reasons
 
 

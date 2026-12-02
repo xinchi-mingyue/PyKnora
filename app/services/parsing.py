@@ -65,8 +65,8 @@ from pathlib import Path
 
 __all__ = [
     "Block",
-    "ParseError",
     "EmptyDocument",
+    "ParseError",
     "UnsupportedFormat",
     "parse_text",
 ]
@@ -185,13 +185,13 @@ def _scan(text: str) -> list[Block]:
     # 而这里需要的是「物理换行」一个含义。
     for line_no, raw in enumerate(text.split("\n")):
         # 行尾 \r 不算内容：它落在 char_end 之外，所以单行段落的 text 不带它
-        content = raw[:-1] if raw.endswith("\r") else raw
+        content = raw.removesuffix("\r")
 
         line_start = cursor
 
         # 原文开头的 BOM 不是正文：跳过它，但不吞掉它的位置
         if line_no == 0 and content.startswith(_BOM):
-            content = content[len(_BOM):]
+            content = content[len(_BOM) :]
             line_start += len(_BOM)
 
         line_end = line_start + len(content)

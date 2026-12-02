@@ -153,7 +153,9 @@ def _new_generation(conn, kb: str, status: str = "building") -> str:
 
 def _set_status(conn, gen: str, status: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
 
 
 def _status(conn, gen: str) -> str:
@@ -165,7 +167,8 @@ def _status(conn, gen: str) -> str:
 def _pointer(conn, kb: str):
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
-            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s", (kb,)
+            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
+            (kb,),
         )
         return cur.fetchone()[0]
 
@@ -362,7 +365,9 @@ def test_old_version_is_not_required_to_be_current(conn):
             (doc, uuid.uuid4().hex + uuid.uuid4().hex, doc),
         )
         v2 = cur.fetchone()[0]
-        cur.execute("UPDATE documents SET current_version_id = %s WHERE id = %s", (v2, doc))
+        cur.execute(
+            "UPDATE documents SET current_version_id = %s WHERE id = %s", (v2, doc)
+        )
 
     gen = _new_generation(conn, kb)
     _write_chunks(conn, gen, v2, DOC_A)
@@ -497,10 +502,9 @@ def test_validate_does_not_commit(conn):
     _, kb, gen, _ = _ready_generation_with_one_doc(conn, "nocommit")
     validate_generation(conn, gen)
 
-    with psycopg.connect(_dsn(), autocommit=True) as other:
-        with other.cursor() as cur:
-            cur.execute("SELECT status FROM index_generations WHERE id = %s", (gen,))
-            assert cur.fetchone() is None, "别的连接看到了未提交的代次，说明函数内提交了"
+    with psycopg.connect(_dsn(), autocommit=True) as other, other.cursor() as cur:
+        cur.execute("SELECT status FROM index_generations WHERE id = %s", (gen,))
+        assert cur.fetchone() is None, "别的连接看到了未提交的代次，说明函数内提交了"
 
 
 def test_failed_state_needs_caller_commit(conn):
@@ -656,7 +660,9 @@ def test_activate_rejects_missing_generation(conn):
 def test_activate_rejects_deleted_kb(conn):
     _, kb, g1, g2 = _kb_with_active_and_ready(conn, "delkb")
     with conn.cursor() as cur:
-        cur.execute("UPDATE knowledge_bases SET deleted_at = now() WHERE id = %s", (kb,))
+        cur.execute(
+            "UPDATE knowledge_bases SET deleted_at = now() WHERE id = %s", (kb,)
+        )
 
     with pytest.raises(GenerationStateError, match="已逻辑删除"):
         activate_generation(conn, kb, g2)
@@ -669,13 +675,12 @@ def test_activate_does_not_commit(conn):
     _, kb, _, g2 = _kb_with_active_and_ready(conn, "nocommit2")
     activate_generation(conn, kb, g2)
 
-    with psycopg.connect(_dsn(), autocommit=True) as other:
-        with other.cursor() as cur:
-            cur.execute(
-                "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
-                (kb,),
-            )
-            assert cur.fetchone() is None, "别的连接看到了未提交的切换，说明函数内提交了"
+    with psycopg.connect(_dsn(), autocommit=True) as other, other.cursor() as cur:
+        cur.execute(
+            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
+            (kb,),
+        )
+        assert cur.fetchone() is None, "别的连接看到了未提交的切换，说明函数内提交了"
 
 
 def test_activate_is_all_or_nothing(conn):

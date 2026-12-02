@@ -155,12 +155,12 @@ from app.services.indexing import SUCCESS_PARSE_STATUSES, index_version
 __all__ = [
     "GenerationStateError",
     "ValidationError",
-    "config_fingerprint",
-    "start_generation",
-    "fill_generation",
-    "validate_generation",
     "activate_generation",
+    "config_fingerprint",
+    "fill_generation",
     "rollback_generation",
+    "start_generation",
+    "validate_generation",
 ]
 
 
@@ -700,10 +700,9 @@ def _abandon(conn, gen_id: str) -> None:
     清理自己失败时整体回滚 → 代次留在 building、片段还在，错误照实抛出。
     宁可留着现场让人查，也不要"片段删了一半、状态还是 building"这种半成品。
     """
-    with _savepoint(conn):
-        with conn.cursor() as cur:
-            cur.execute(_DELETE_CHUNKS_SQL, (gen_id,))
-            cur.execute(_ABANDON_SQL, (gen_id,))
+    with _savepoint(conn), conn.cursor() as cur:
+        cur.execute(_DELETE_CHUNKS_SQL, (gen_id,))
+        cur.execute(_ABANDON_SQL, (gen_id,))
 
 
 # ==============================================================================

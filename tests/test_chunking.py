@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
 import pytest
@@ -22,9 +23,9 @@ from app.services.chunking import (
     DEFAULT_MIN_CHARS,
     DEFAULT_OVERLAP,
     ChunkingError,
+    _ends_sentence,
     split,
 )
-from app.services.chunking import _ends_sentence
 from app.services.parsing import Block, parse_text
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -99,7 +100,9 @@ def test_content_equals_original_slice(path):
     text, chunks = _load(path)
 
     for c in chunks:
-        assert text[c.char_start : c.char_end] == c.content, f"#{c.chunk_no} 偏移与内容脱节"
+        assert text[c.char_start : c.char_end] == c.content, (
+            f"#{c.chunk_no} 偏移与内容脱节"
+        )
 
 
 @pytest.mark.parametrize("path", [V1, V2, SECRET], ids=["v1", "v2", "secret"])
@@ -111,7 +114,7 @@ def test_no_gap_and_overlap_within_limit(path):
     """
     text, chunks = _load(path)
 
-    for prev, cur in zip(chunks, chunks[1:]):
+    for prev, cur in itertools.pairwise(chunks):
         if prev.section != cur.section:
             continue  # 跨节不要求连续，节间是空行
 
@@ -135,7 +138,9 @@ def test_all_non_whitespace_covered(path):
         )
 
     missing = [i for i, ch in enumerate(text) if not ch.isspace() and i not in covered]
-    assert not missing, f"有 {len(missing)} 个非空白字符没被覆盖，首个位置 {missing[:5]}"
+    assert not missing, (
+        f"有 {len(missing)} 个非空白字符没被覆盖，首个位置 {missing[:5]}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +198,7 @@ def test_synthetic_invariants(synthetic):
         )
     assert all(i in covered for i, ch in enumerate(text) if not ch.isspace())
 
-    for prev, cur in zip(chunks, chunks[1:]):
+    for prev, cur in itertools.pairwise(chunks):
         gap = text[prev.char_end : cur.char_start]
         assert not gap.strip(), f"#{cur.chunk_no} 与前片之间丢了内容：{gap!r}"
         assert prev.char_end - cur.char_start <= DEFAULT_OVERLAP
@@ -203,7 +208,7 @@ def test_synthetic_overlap_actually_happens(synthetic):
     """重叠必须真的发生，否则「重叠 50 字」只是个没生效的参数。"""
     _, chunks = synthetic
 
-    overlaps = [p.char_end - c.char_start for p, c in zip(chunks, chunks[1:])]
+    overlaps = [p.char_end - c.char_start for p, c in itertools.pairwise(chunks)]
     assert any(ov > 0 for ov in overlaps), "所有相邻片重叠都是 0，说明回退逻辑没生效"
 
 

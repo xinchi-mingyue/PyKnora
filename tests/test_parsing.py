@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
 import pytest
@@ -42,10 +43,8 @@ def _assert_identity(text: str, blocks: list[Block]) -> None:
 
 def _assert_ordered(text: str, blocks: list[Block]) -> None:
     """块之间不重叠、不倒退，且末块不越界。"""
-    for prev, cur in zip(blocks, blocks[1:]):
-        assert prev.char_end <= cur.char_start, (
-            f"块重叠或倒退：{prev} / {cur}"
-        )
+    for prev, cur in itertools.pairwise(blocks):
+        assert prev.char_end <= cur.char_start, f"块重叠或倒退：{prev} / {cur}"
     assert blocks[-1].char_end <= len(text)
 
 
@@ -62,10 +61,14 @@ def test_v1_structure() -> None:
     assert len(blocks) == 9
     assert [b.kind for b in blocks] == [
         "heading",
-        "heading", "paragraph",
-        "heading", "paragraph",
-        "heading", "paragraph",
-        "heading", "paragraph",
+        "heading",
+        "paragraph",
+        "heading",
+        "paragraph",
+        "heading",
+        "paragraph",
+        "heading",
+        "paragraph",
     ]
     assert blocks[0].level == 1
     assert blocks[1].level == 2

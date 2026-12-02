@@ -19,13 +19,14 @@
 
 from __future__ import annotations
 
+import itertools
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.services.chunking import split  # noqa: E402
-from app.services.parsing import parse_text  # noqa: E402
+from app.services.chunking import split
+from app.services.parsing import parse_text
 
 DEFAULT = "tests/fixtures/workspace-a/travel_policy_v1.md"
 
@@ -43,13 +44,17 @@ def main(argv: list[str]) -> int:
     chunks = split(blocks, text)
 
     print(f"文件：{rel}")
-    print(f"文本长度 {len(text)} 字符，Block {len(blocks)} 个，Chunk {len(chunks)} 个\n")
+    print(
+        f"文本长度 {len(text)} 字符，Block {len(blocks)} 个，Chunk {len(chunks)} 个\n"
+    )
 
     print("片段表")
     print(f"{'#':>3}  {'区间':>13}  {'长度':>4}  节")
     for c in chunks:
         span = f"[{c.char_start},{c.char_end})"
-        print(f"{c.chunk_no:>3}  {span:>13}  {c.char_end - c.char_start:>4}  {c.section}")
+        print(
+            f"{c.chunk_no:>3}  {span:>13}  {c.char_end - c.char_start:>4}  {c.section}"
+        )
         head = c.content[:40].replace("\n", "\\n")
         print(f"      {head}{'…' if len(c.content) > 40 else ''}")
 
@@ -68,7 +73,7 @@ def main(argv: list[str]) -> int:
     if missing:
         failures.append(f"{len(missing)} 个非空白字符未被覆盖，首个位置 {missing[0]}")
 
-    for prev, cur in zip(chunks, chunks[1:]):
+    for prev, cur in itertools.pairwise(chunks):
         if prev.section != cur.section:
             continue
         gap = text[prev.char_end : cur.char_start]
@@ -76,9 +81,15 @@ def main(argv: list[str]) -> int:
             failures.append(f"#{prev.chunk_no}→#{cur.chunk_no} 之间丢了内容 {gap!r}")
 
     print("\n自检")
-    print(f"  [{'OK' if not any('不一致' in f for f in failures) else 'X'}] 区间 == 内容")
-    print(f"  [{'OK' if not missing else 'X'}] 非空白字符覆盖 {len(covered)}/{sum(1 for ch in text if not ch.isspace())}")
-    print(f"  [{'OK' if not any('丢了内容' in f for f in failures) else 'X'}] 相邻片不丢内容")
+    print(
+        f"  [{'OK' if not any('不一致' in f for f in failures) else 'X'}] 区间 == 内容"
+    )
+    print(
+        f"  [{'OK' if not missing else 'X'}] 非空白字符覆盖 {len(covered)}/{sum(1 for ch in text if not ch.isspace())}"
+    )
+    print(
+        f"  [{'OK' if not any('丢了内容' in f for f in failures) else 'X'}] 相邻片不丢内容"
+    )
 
     if failures:
         print()

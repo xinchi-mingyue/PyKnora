@@ -175,14 +175,16 @@ def run_document(conn, document_id: str, *, apply: bool) -> int:
         # 手抄 id 少一位很常见。不先拦的话，PostgreSQL 只会回一句
         # invalid input syntax for type uuid —— 不告诉你是哪个参数、也不告诉你怎么改。
         print(f"[--] 不是合法 UUID：{document_id!r}")
-        print("     document_id 是 documents.id，36 位带连字符。别拿 logical_name 当 id。")
+        print(
+            "     document_id 是 documents.id，36 位带连字符。别拿 logical_name 当 id。"
+        )
         return EXIT_PARAM
 
     info = _doc_info(conn, document_id)
     if info is None:
         print(f"[--] documents 里没有 {document_id}")
         print("     这个 id 是错的。我的删除函数对不存在的 id 会静默返回 0，")
-        print("     所以这里必须先拦住 —— 否则\"删了 0 行\"会被误读成\"删干净了\"。")
+        print('     所以这里必须先拦住 —— 否则"删了 0 行"会被误读成"删干净了"。')
         return EXIT_PARAM
 
     doc_id, name, kb_id, kb_name, soft_deleted, active_gen = info
@@ -206,7 +208,7 @@ def run_document(conn, document_id: str, *, apply: bool) -> int:
     if before == 0:
         print("[--] 删前就是 0 片 —— 这次删除证明不了任何事")
         print("     要么文档从没被索引过，要么已经被清过一次。")
-        print("     换一份\"索引里有片段\"的文档再跑，否则 04 报告里不能填这条。")
+        print('     换一份"索引里有片段"的文档再跑，否则 04 报告里不能填这条。')
         return EXIT_FAIL
 
     if not apply:
@@ -230,7 +232,9 @@ def run_document(conn, document_id: str, *, apply: bool) -> int:
 
     if deleted != before:
         conn.rollback()
-        print(f"[!!] 函数返回 {deleted}，删前实际是 {before} 片 —— 差 {before - deleted} 行。")
+        print(
+            f"[!!] 函数返回 {deleted}，删前实际是 {before} 片 —— 差 {before - deleted} 行。"
+        )
         print("     差值不为 0 说明中间有人并发动过数据，或统计口径不一致。已回滚。")
         return EXIT_FAIL
 
@@ -240,7 +244,7 @@ def run_document(conn, document_id: str, *, apply: bool) -> int:
     _print_breakdown(after_rows)
     print()
     print(f"[OK] {before} → 0，覆盖全部代次与版本。")
-    print("     这行数字可以填进 04 报告 AUTH-10 的\"数据层\"列。")
+    print('     这行数字可以填进 04 报告 AUTH-10 的"数据层"列。')
     return EXIT_OK
 
 
@@ -292,8 +296,12 @@ def main(argv: list[str] | None = None) -> int:
         description="M3-11 删除清理验收：删前删后片段数（按代次 × 版本）",
     )
     parser.add_argument("--document-id", help="要检查的文档 UUID")
-    parser.add_argument("--apply", action="store_true", help="真的执行删除并提交（默认只读）")
-    parser.add_argument("--orphans", action="store_true", help="全库扫描：软删文档是否还有片段")
+    parser.add_argument(
+        "--apply", action="store_true", help="真的执行删除并提交（默认只读）"
+    )
+    parser.add_argument(
+        "--orphans", action="store_true", help="全库扫描：软删文档是否还有片段"
+    )
     args = parser.parse_args(argv)
 
     if not args.document_id and not args.orphans:

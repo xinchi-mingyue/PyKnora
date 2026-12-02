@@ -89,10 +89,14 @@ def check_retired_generation() -> tuple[bool, str]:
     try:
         import psycopg
 
-        with psycopg.connect(dsn, connect_timeout=3) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT count(*) FROM index_generations WHERE status = 'retired'")
-                n = cur.fetchone()[0]
+        with (
+            psycopg.connect(dsn, connect_timeout=3) as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute(
+                "SELECT count(*) FROM index_generations WHERE status = 'retired'"
+            )
+            n = cur.fetchone()[0]
     except Exception as exc:  # noqa: BLE001
         return False, f"连库失败：{type(exc).__name__}: {exc}"
 
@@ -108,7 +112,7 @@ def main() -> int:
     print("1. require() 会不会拒绝（A 的身份 → B 的工作区）")
     req_ok, req_msg = check_require()
     print(f"   {OK if req_ok else NO} {req_msg}")
-    print(f"      负责人：成员一（app/auth/policy.py）")
+    print("      负责人：成员一（app/auth/policy.py）")
 
     print("2. 检索与引用端点")
     has_search, has_citation = check_routes()
@@ -134,7 +138,9 @@ def main() -> int:
     ]
 
     if blocking:
-        print(f"结论：AUTH-11 现在测不了，阻塞项 {len(blocking)} 个 —— {', '.join(blocking)}")
+        print(
+            f"结论：AUTH-11 现在测不了，阻塞项 {len(blocking)} 个 —— {', '.join(blocking)}"
+        )
         print("      04 报告 AUTH-11 行只能写「未执行」，不许写「预期通过」。")
         print("      数据层证据（旧代次数据是否构成旁路）不受影响，已在")
         print("      pytest tests/test_auth11.py 里真跑。")

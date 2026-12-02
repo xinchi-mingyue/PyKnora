@@ -27,7 +27,12 @@ import pytest
 
 from app.services.chunking import split
 from app.services.extract import Locator, extract_text
-from app.services.parsing import EmptyDocument, ParseError, UnsupportedFormat, parse_text
+from app.services.parsing import (
+    EmptyDocument,
+    ParseError,
+    UnsupportedFormat,
+    parse_text,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "docs"
 
@@ -84,7 +89,7 @@ def test_extracted_text_is_not_empty(name: str) -> None:
 
 
 def test_utf8_text() -> None:
-    ex = extract_text("# 差旅制度\n正文".encode("utf-8"), "a.md")
+    ex = extract_text("# 差旅制度\n正文".encode(), "a.md")
     assert "差旅制度" in ex.text
     assert ex.locator.kind == "text"
 
@@ -99,7 +104,7 @@ def test_gb18030_text() -> None:
 def test_utf8_bom_is_stripped() -> None:
     import codecs
 
-    ex = extract_text(codecs.BOM_UTF8 + "差旅制度".encode("utf-8"), "a.txt")
+    ex = extract_text(codecs.BOM_UTF8 + "差旅制度".encode(), "a.txt")
     assert ex.text == "差旅制度"
 
 

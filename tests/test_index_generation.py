@@ -38,7 +38,6 @@ from app.services.index_migration import (
     fill_generation,
     start_generation,
 )
-from app.services.indexing import DEFAULT_CHUNK_CFG
 from app.services.parsing import EmptyDocument, parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -146,7 +145,9 @@ def _status(conn, gen: str) -> str:
 def _set_status(conn, gen: str, status: str) -> None:
     """直接把代次改成某个状态，用来构造"不是 building"的起点。"""
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
 
 
 def _count(conn, gen: str, ver: str) -> int:
@@ -185,7 +186,9 @@ def test_fingerprint_ignores_key_order():
 
 
 def test_fingerprint_changes_when_parameter_changes():
-    assert config_fingerprint({"max_chars": 300}) != config_fingerprint({"max_chars": 400})
+    assert config_fingerprint({"max_chars": 300}) != config_fingerprint(
+        {"max_chars": 400}
+    )
 
 
 def test_fingerprint_changes_when_chunker_version_bumps(monkeypatch):
@@ -208,7 +211,9 @@ def test_fingerprint_rejects_reserved_key():
         config_fingerprint({"_chunker_version": 1})
 
 
-@pytest.mark.parametrize("bad", [[("max_chars", 400)], "max_chars=400", 400, None], ids=str)
+@pytest.mark.parametrize(
+    "bad", [[("max_chars", 400)], "max_chars=400", 400, None], ids=str
+)
 def test_fingerprint_rejects_non_mapping(bad):
     with pytest.raises(TypeError):
         config_fingerprint(bad)
@@ -242,7 +247,9 @@ def test_first_generation_is_1_and_building(conn):
         )
         no, status, fp = cur.fetchone()
 
-    assert no == 1, "第一代必须是 1：聚合无 GROUP BY 时零行也返回一行，COALESCE 兜住 NULL"
+    assert no == 1, (
+        "第一代必须是 1：聚合无 GROUP BY 时零行也返回一行，COALESCE 兜住 NULL"
+    )
     assert status == "building"
     assert fp == config_fingerprint(CFG)
 
@@ -268,7 +275,9 @@ def test_fingerprint_is_stored_lowercased(conn):
     gen = start_generation(conn, kb, fp.upper())
 
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute("SELECT config_fingerprint FROM index_generations WHERE id = %s", (gen,))
+        cur.execute(
+            "SELECT config_fingerprint FROM index_generations WHERE id = %s", (gen,)
+        )
         assert cur.fetchone()[0] == fp
 
 
@@ -284,9 +293,7 @@ def test_rejects_second_building_generation(conn):
         start_generation(conn, kb, config_fingerprint({"max_chars": 300}))
 
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute(
-            "SELECT count(*) FROM index_generations WHERE kb_id = %s", (kb,)
-        )
+        cur.execute("SELECT count(*) FROM index_generations WHERE kb_id = %s", (kb,))
         assert cur.fetchone()[0] == 1, "被拒之后不能留下半条记录"
 
 
@@ -358,14 +365,18 @@ def test_fill_does_not_move_active_pointer(conn):
     _set_status(conn, g1, "active")
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s", (g1, kb)
+            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s",
+            (g1, kb),
         )
 
     g2 = start_generation(conn, kb, config_fingerprint(CFG))
     fill_generation(conn, g2, [(v1, DOC_A)], cfg=CFG)
 
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute("SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s", (kb,))
+        cur.execute(
+            "SELECT active_generation_id::text FROM knowledge_bases WHERE id = %s",
+            (kb,),
+        )
         assert cur.fetchone()[0] == g1, "构建期间指针必须还是 G1"
 
 
@@ -473,9 +484,11 @@ def test_savepoint_refuses_to_open_outside_transaction(conn):
     此时 `with conn.transaction()` 会自行 BEGIN 并在退出时 **COMMIT**，
     把外层的活一起提交掉——这正是我们反复强调的那个坑。守卫让它炸而不是默默提交。
     """
-    with pytest.raises(RuntimeError, match="SAVEPOINT"):
-        with index_migration._savepoint(conn):
-            pass
+    with (
+        pytest.raises(RuntimeError, match="SAVEPOINT"),
+        index_migration._savepoint(conn),
+    ):
+        pass
 
 
 def test_nothing_is_committed_until_caller_commits(conn):
@@ -527,7 +540,8 @@ def test_failed_status_persists_only_after_caller_commit(conn):
                 )
                 assert cur.fetchone()[0] == "failed"
                 cur.execute(
-                    "SELECT count(*) FROM indexed_chunks WHERE generation_id = %s", (gen,)
+                    "SELECT count(*) FROM indexed_chunks WHERE generation_id = %s",
+                    (gen,),
                 )
                 assert cur.fetchone()[0] == 0, "回滚后的片段不能因为 commit 又冒出来"
         finally:

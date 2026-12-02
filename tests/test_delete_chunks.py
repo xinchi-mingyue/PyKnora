@@ -87,7 +87,9 @@ def _new_kb(conn, label: str) -> tuple[str, str]:
     return ws, kb
 
 
-def _new_doc(conn, ws: str, kb: str, label: str, *, current: bool = True) -> tuple[str, str]:
+def _new_doc(
+    conn, ws: str, kb: str, label: str, *, current: bool = True
+) -> tuple[str, str]:
     """造 source + document + v1，返回 (document_id, version_id)。"""
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
@@ -142,13 +144,16 @@ def _new_generation(conn, kb: str, status: str = "building") -> str:
 
 def _set_status(conn, gen: str, status: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("UPDATE index_generations SET status = %s WHERE id = %s", (status, gen))
+        cur.execute(
+            "UPDATE index_generations SET status = %s WHERE id = %s", (status, gen)
+        )
 
 
 def _set_pointer(conn, kb: str, gen: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s", (gen, kb)
+            "UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s",
+            (gen, kb),
         )
 
 
@@ -159,7 +164,9 @@ def _soft_delete(conn, doc: str) -> None:
 
 def _count_chunks(conn, gen: str) -> int:
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute("SELECT count(*) FROM indexed_chunks WHERE generation_id = %s", (gen,))
+        cur.execute(
+            "SELECT count(*) FROM indexed_chunks WHERE generation_id = %s", (gen,)
+        )
         return cur.fetchone()[0]
 
 
@@ -326,10 +333,9 @@ def test_delete_is_reverted_by_savepoint_rollback(conn):
     class Boom(Exception):
         pass
 
-    with pytest.raises(Boom):
-        with conn.transaction():  # 已有事务 → 只建 SAVEPOINT
-            delete_document_chunks(conn, doc)
-            assert _count_chunks(conn, gen) == 0
-            raise Boom
+    with pytest.raises(Boom), conn.transaction():  # 已有事务 → 只建 SAVEPOINT
+        delete_document_chunks(conn, doc)
+        assert _count_chunks(conn, gen) == 0
+        raise Boom
 
     assert _count_chunks(conn, gen) == before
