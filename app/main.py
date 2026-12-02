@@ -14,7 +14,9 @@ app = FastAPI(title="PyKnora")
 
 
 @app.exception_handler(StarletteHTTPException)
-async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def http_exception_handler(
+    request: Request, exc: StarletteHTTPException
+) -> JSONResponse:
     """统一错误体为 {"code": ..., "message": ...}（契约 D2）。
 
     - detail 是 dict（如 {"code": "unauthenticated", "message": "..."}）：提到顶层返回
