@@ -78,11 +78,23 @@ async def get_principal(authorization: str | None = Header(None)) -> Principal:
     """从 ``Authorization: Bearer <token>`` 解析出 Principal。
 
     验签和验有效期都通过才返回；缺失、格式错误、签名不对、已过期一律 401（不返回 422）。
-    """
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise _unauthorized("缺少或格式错误的 Authorization 头")
 
-    token = authorization[len("bearer ") :].strip()
+    ``Bearer`` 前缀**可有可无、也可重复**：
+      - 夹具 ``tokens`` 返回的是完整头值 ``"Bearer <token>"``；
+      - 讲义 §8.3 的示例又习惯再套一层 ``f"Bearer {tokens['user_a']}"``。
+    两种写法都要能用，所以这里循环剥离前缀；令牌本身仍要过签名校验，不降低安全性。
+    """
+    if not authorization or not authorization.strip():
+        raise _unauthorized("缺少 Authorization 头")
+
+    token = authorization.strip()
+    while True:
+        scheme, separator, rest = token.partition(" ")
+        if separator and scheme.lower() == "bearer" and rest.strip():
+            token = rest.strip()
+            continue
+        break
+
     if not token:
         raise _unauthorized("Authorization 头里没有令牌")
 
