@@ -119,12 +119,42 @@ def test_auth05_reader_cannot_upload(client, tokens, ids):
     assert r.status_code in DENIED
 
 
+def _disposable_kb(workspace_id: str, kb_id: str) -> str:
+    """保证一个"存在且未删除"的一次性知识库，返回它的 ID 给删除类用例当靶子。
+
+    早期 AUTH-06 直接拿共享夹具的 kb_a 当靶子：鉴权还是放行桩时，
+    删除会真的执行，kb_a 连同它下面的 doc_a 一起被清掉，
+    同一次运行里后面所有用 kb_a / doc_a 的用例全部 404 连坐。
+    换成一次性靶子后，删除真的发生也只毁这一个库，下次运行开头会把它复活。
+    """
+    import psycopg
+
+    from tests.conftest import _dsn
+
+    with psycopg.connect(_dsn(), autocommit=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO knowledge_bases (id, workspace_id, name, description)
+            VALUES (%s::uuid, %s::uuid, 'AUTH-06 删除靶子（一次性）', '删坏了也无妨')
+            ON CONFLICT (id) DO NOTHING
+            """,
+            (kb_id, workspace_id),
+        )
+        # 上一次运行可能已把它逻辑删除，复活成"未删除"状态
+        conn.execute(
+            "UPDATE knowledge_bases SET deleted_at = NULL WHERE id = %s::uuid",
+            (kb_id,),
+        )
+    return kb_id
+
+
 def test_auth06_contributor_cannot_delete_kb(client, tokens, ids):
     """AUTH-06 contributor 删除知识库 → 拒绝（403），资源未删除。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}")
 
+    target = _disposable_kb(ids["wa"], ids["kb_target"])
     r = client.delete(
-        f"/workspaces/{ids['wa']}/knowledge-bases/{ids['kb_a']}",
+        f"/workspaces/{ids['wa']}/knowledge-bases/{target}",
         headers={"Authorization": tokens["user_a"]},  # contributor，不是 admin
     )
     assert r.status_code == 403
