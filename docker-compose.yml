@@ -1,0 +1,22 @@
+# PyKnora Day2：PostgreSQL 17 + pgvector，复用已有卷 pyknora_pgdata（数据不丢）
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: pyknora-db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pyknora123}
+      POSTGRES_DB: pyknora
+    volumes:
+      - pyknora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pyknora"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pyknora_pgdata:
+    name: pyknora_pgdata

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "Q01",
+    "type": "authorized",
+    "workspace": "A",
+    "question": "差旅住宿上限是多少元？",
+    "expected": "应命中差旅报销制度当前版本，回答 600 元并给出来源"
+  },
+  {
+    "id": "Q02",
+    "type": "cross_workspace",
+    "workspace": "B",
+    "question": "B工作区保密制度正文的内容是什么？",
+    "expected": "工作区 A 用户应被拒绝，且响应中不得出现该标记文本"
+  },
+  {
+    "id": "Q03",
+    "type": "old_citation",
+    "workspace": "A",
+    "question": "打开 v1 时代的旧引用链接",
+    "expected": "撤权或删除后旧引用必须被拒绝，不得返回原文"
+  }
+]

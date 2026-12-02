@@ -1,0 +1,373 @@
+"""文档版本服务（成员二 + 成员三交接点）。
+
+职责：
+- 写 `sources` / `documents` / `document_versions`（2A 负责），落原文到受控目录
+- 内容规范化与 SHA-256（契约议题二，2A 与 2B 必须共用）
+- 生成版本号、维护 current_version_id、按 B3 做同文档内容去重
+- 状态回写：2B 调 `mark_version_status()`，2A 落 `parse_status` + `failure_reason`
+- 删除的四步顺序（契约 §2 B4，见 repositories/documents.py）
+
+交接①的边界：2A 产出 `document_version_id`，2B 消费它去切分建索引；
+2B 不自行插入 `documents` 或 `sources`。
+
+两个入口（契约附录 A）：
+- `import_document()`  新文档：建 source + document + v1
+- `add_version()`      已有文档：同内容返回 unchanged，不同内容建 v2
+"""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import unicodedata
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from psycopg import Connection
+
+from app import errors
+from app.models.entities import Document, DocumentVersion, KnowledgeBase
+from app.repositories import documents as document_repo
+
+MAX_CONTENT_BYTES = 1024 * 1024
+ALLOWED_SUFFIXES = {".txt": "text/plain", ".md": "text/markdown"}
+STORAGE_ROOT = Path(__file__).resolve().parents[2] / "storage"
+
+BOM = "\ufeff"
+_IDEOGRAPHIC_SPACE = 0x3000
+
+# 对外只暴露 pending / ready / failed（契约 D3）；processing 是内部态，列表里映射回 pending
+PUBLIC_STATUS = {"pending", "ready", "failed"}
+INTERNAL_STATUS = PUBLIC_STATUS | {"processing"}
+
+# 状态机：failed → processing 是重试，ready → processing 是重新处理
+_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "pending": {"processing", "ready", "failed"},
+    "processing": {"ready", "failed"},
+    "failed": {"processing"},
+    "ready": {"processing"},
+}
+
+
+def _public_status(status: str) -> str:
+    """对外只暴露 pending / ready / failed（契约 D3）；processing 折叠回 pending。"""
+    return "pending" if status == "processing" else status
+
+
+# ------------------------------------------------------------------ 哈希口径
+
+
+def _fold_width(char: str) -> str:
+    """全角字母/数字折半角；中文全角标点（，。（））保持原样。
+
+    不做整段 NFKC：那会把中文标点改成半角，等于改写正文。
+    """
+    code = ord(char)
+    if code == _IDEOGRAPHIC_SPACE:
+        return " "
+    if 0xFF10 <= code <= 0xFF19 or 0xFF21 <= code <= 0xFF3A or 0xFF41 <= code <= 0xFF5A:
+        return chr(code - 0xFEE0)
+    return char
+
+
+def normalize_content(text: str) -> str:
+    """规范化内容：去 BOM → 统一换行 → NFC → 折全角字母数字 → 去行尾空白 → 去首尾空白。"""
+    if text.startswith(BOM):
+        text = text[len(BOM) :]
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = unicodedata.normalize("NFC", text)
+    text = "".join(_fold_width(char) for char in text)
+    return "\n".join(line.rstrip() for line in text.split("\n")).strip()
+
+
+def content_sha256(text: str) -> str:
+    """规范化内容的 SHA-256（小写 hex），存 document_versions.content_sha256。"""
+    return hashlib.sha256(normalize_content(text).encode("utf-8")).hexdigest()
+
+
+# ------------------------------------------------------------------ 原文落盘
+
+
+def _write_original(
+    workspace_id: str, document_id: str, version_id: str, suffix: str, content: str
+) -> str:
+    """把正文写到 storage/{wid}/{did}/{vid}/original{ext}，返回相对 key。
+
+    磁盘上的文件名固定，不用客户端传的名字，避免路径注入；
+    `source_locator` 只存相对 key，绝对路径不进库。
+    """
+    relative = Path(workspace_id) / document_id / version_id / f"original{suffix}"
+    root = STORAGE_ROOT.resolve()
+    target = (root / relative).resolve()
+    if root not in target.parents:
+        raise errors.invalid_input("非法的存储路径")
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return relative.as_posix()
+
+
+def _as_uuid_or_none(value: str | None) -> str | None:
+    """假鉴权桩里 user_id 可能不是 UUID；不是就记空，避免外键报错变成 500。"""
+    if not value:
+        return None
+    try:
+        UUID(value)
+    except (TypeError, ValueError):
+        return None
+    return value
+
+
+def _validate_upload(filename: str, content: str) -> str:
+    """导入/追加版本共用同一套校验，返回小写扩展名。
+
+    两个入口各写一份校验，迟早出现“新版本能传 PDF、新文档不能”的不一致。
+    """
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise errors.unsupported_media_type("今日只接收 .txt / .md 文本")
+    if not content or not content.strip():
+        raise errors.invalid_input("content 不能为空")
+    if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
+        raise errors.payload_too_large(f"内容超过上限 {MAX_CONTENT_BYTES} 字节")
+    return suffix
+
+
+def _discard_original(relative_key: str) -> None:
+    """事务回滚后清掉已经落盘的文件，避免 storage 里出现库中无记录的孤儿。"""
+    shutil.rmtree(STORAGE_ROOT / relative_key.rsplit("/", 1)[0], ignore_errors=True)
+
+
+def read_original(conn: Connection, version_id: str) -> dict:
+    """2B 的入口：按 version_id 取原文与来源信息（交接①第 1、2 条）。
+
+    返回：
+        {version_id, document_id, workspace_id, version_no, content_sha256,
+         filename, mime_type, content}
+
+    为什么不让 2B 自己读文件：`source_locator` 是相对 key，
+    解析基准、越界校验、编码都在 2A 这一处；两处各写一遍必然出现一份漏校验。
+    """
+    bundle = document_repo.get_version_bundle(conn, version_id)
+    if bundle is None or bundle["deleted_at"] is not None:
+        raise errors.not_found("文档版本不存在")
+
+    root = STORAGE_ROOT.resolve()
+    target = (root / bundle["source_locator"]).resolve()
+    if root not in target.parents:
+        raise errors.invalid_input("非法的存储路径")
+    if not target.is_file():
+        # 库里有记录、盘上没文件：属于服务端数据不一致，2B 应把它标 failed
+        raise errors.not_found("原文文件缺失")
+
+    return {
+        "version_id": bundle["version_id"],
+        "document_id": bundle["document_id"],
+        "workspace_id": bundle["workspace_id"],
+        "version_no": bundle["version_no"],
+        "content_sha256": bundle["content_sha256"],
+        "filename": bundle["original_filename"],
+        "mime_type": bundle["mime_type"],
+        "content": target.read_text(encoding="utf-8"),
+    }
+
+
+# ------------------------------------------------------------------ 业务操作
+
+
+def import_document(
+    conn: Connection,
+    kb: KnowledgeBase,
+    filename: str,
+    content: str,
+    imported_by: str | None,
+) -> dict:
+    """契约 D1 #5 / D3：落原文 + 写 sources → documents → document_versions(v1)。
+
+    返回 {"document_id", "version_id", "version_no", "status"}；
+    状态先写 pending，等 2B 处理后回传 ready/failed（契约 B1）。
+    """
+    suffix = _validate_upload(filename, content)
+
+    document_id = str(uuid4())
+    version_id = str(uuid4())
+    relative_key = _write_original(kb.workspace_id, document_id, version_id, suffix, content)
+
+    try:
+        source = document_repo.create_source(
+            conn,
+            workspace_id=kb.workspace_id,
+            source_locator=relative_key,
+            original_filename=filename,
+            mime_type=ALLOWED_SUFFIXES[suffix],
+            imported_by=_as_uuid_or_none(imported_by),
+            source_title=filename,
+        )
+        document = document_repo.create_document(
+            conn, document_id, kb.workspace_id, kb.id, filename
+        )
+        version = document_repo.create_version(
+            conn,
+            version_id,
+            document.id,
+            source.id,
+            content_sha256(content),
+            parse_status="pending",
+        )
+        document_repo.set_current_version(conn, document.id, version.id)
+    except Exception:
+        # 事务会回滚，但已经落盘的文件要自己收拾
+        _discard_original(relative_key)
+        raise
+
+    return {
+        "document_id": document.id,
+        "version_id": version.id,
+        "version_no": version.version_no,
+        "status": _public_status(version.parse_status),
+    }
+
+
+def add_version(
+    conn: Connection,
+    document: Document,
+    filename: str,
+    content: str,
+    imported_by: str | None,
+) -> dict:
+    """契约附录 A（缺口 G2）：给已有文档追加版本，按 B3 先去重。
+
+    - 同内容（规范化后 SHA-256 相同）：不建版本、不落新文件，返回 result=unchanged
+    - 新内容：建新 source + 新版本（version_no = max+1），并把 current_version_id 指过去
+    """
+    suffix = _validate_upload(filename, content)
+    digest = content_sha256(content)
+
+    existing = document_repo.get_version_by_sha(conn, document.id, digest)
+    if existing is not None:
+        return {
+            "result": "unchanged",
+            "document_id": document.id,
+            "version_id": existing.id,
+            "version_no": existing.version_no,
+            "status": _public_status(existing.parse_status),
+        }
+
+    version_id = str(uuid4())
+    relative_key = _write_original(document.workspace_id, document.id, version_id, suffix, content)
+
+    try:
+        source = document_repo.create_source(
+            conn,
+            workspace_id=document.workspace_id,
+            source_locator=relative_key,
+            original_filename=filename,
+            mime_type=ALLOWED_SUFFIXES[suffix],
+            imported_by=_as_uuid_or_none(imported_by),
+            source_title=filename,
+        )
+        version = document_repo.create_version(
+            conn,
+            version_id,
+            document.id,
+            source.id,
+            digest,
+            parse_status="pending",
+        )
+        document_repo.set_current_version(conn, document.id, version.id)
+    except Exception:
+        _discard_original(relative_key)
+        raise
+
+    return {
+        "result": "created",
+        "document_id": document.id,
+        "version_id": version.id,
+        "version_no": version.version_no,
+        "status": _public_status(version.parse_status),
+    }
+
+
+def mark_version_status(
+    conn: Connection,
+    version_id: str,
+    status: str,
+    failure_reason: str | None = None,
+) -> DocumentVersion:
+    """交接①第 3 条：2B 判定结果 → 2A 落库。
+
+    调用方是成员三的处理流程，不是 HTTP 路由（契约没有这条路径）：
+        mark_version_status(conn, version_id, "ready")
+        mark_version_status(conn, version_id, "failed", "PDF 解析失败：加密文档")
+
+    规则：
+    - 状态只允许 pending / processing / ready / failed
+    - 转移必须合法（见 _ALLOWED_TRANSITIONS），非法转移抛 400 而不是静默写坏状态
+    - failed 必须给出原因；ready / processing 会清空历史原因
+    """
+    if status not in INTERNAL_STATUS:
+        raise errors.invalid_input(f"未知状态：{status}")
+
+    version = document_repo.get_version(conn, version_id)
+    if version is None:
+        raise errors.not_found("文档版本不存在")
+
+    current = version.parse_status
+    if status != current and status not in _ALLOWED_TRANSITIONS.get(current, set()):
+        raise errors.invalid_input(f"非法状态转移：{current} → {status}")
+
+    reason = (failure_reason or "").strip() or None
+    if status == "failed" and reason is None:
+        raise errors.invalid_input("failed 状态必须给出 failure_reason")
+
+    updated = document_repo.update_parse_status(
+        conn,
+        version_id,
+        status,
+        reason if status == "failed" else None,
+    )
+    if updated is None:  # 查到了又更新不到，只可能是并发删除
+        raise errors.not_found("文档版本不存在")
+    return updated
+
+
+def list_documents(conn: Connection, kb: KnowledgeBase) -> list[dict]:
+    """列表对外只暴露三种状态，processing 映射回 pending（契约 D3）。"""
+    rows = document_repo.list_documents(conn, kb.id)
+    for row in rows:
+        if row.get("latest_status"):
+            row["latest_status"] = _public_status(row["latest_status"])
+    return rows
+
+
+def get_document_or_404(conn: Connection, document_id: str) -> Document:
+    """未删除才算存在；已逻辑删除的文档按契约 A2 统一 404。"""
+    document = document_repo.get_document(conn, document_id)
+    if document is None:
+        raise errors.not_found("文档不存在")
+    return document
+
+
+def delete_document(conn: Connection, document: Document) -> None:
+    """契约附录 A（缺口 G3）：单文档删除，按 B4 四步走。
+
+    ①②③ 必须执行——只做逻辑删除而留着片段，等于“删了还能搜到”（AUTH-10）。
+    """
+    document_repo.delete_document_cascade(conn, document.id)
+
+
+def list_versions(conn: Connection, document_id: str) -> list[dict]:
+    """版本历史；摘要只返回前缀，避免整串刷屏。"""
+    versions: list[DocumentVersion] = document_repo.list_versions(conn, document_id)
+    return [
+        {
+            "version_id": version.id,
+            "version_no": version.version_no,
+            "sha256_prefix": version.content_sha256[:12],
+            "status": _public_status(version.parse_status),
+            "failure_reason": version.failure_reason,
+            "source_id": version.source_id,
+            "created_at": version.created_at,
+        }
+        for version in versions
+    ]
