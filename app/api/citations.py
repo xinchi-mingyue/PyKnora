@@ -6,8 +6,8 @@
   - 议题一已定：引用二次鉴权两处都判（模块三此处判一次，成员二取原文时再判一次）。
 """
 
-from psycopg import Connection
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg import Connection
 
 from app.auth.identity import Principal, get_principal
 from app.auth.policy import require
@@ -20,8 +20,8 @@ router = APIRouter(prefix="/citations", tags=["citations"])
 @router.get("/{cid}")
 async def open_citation(
     cid: str,
-    principal: Principal = Depends(get_principal),
-    conn: Connection = Depends(get_db),
+    principal: Principal = Depends(get_principal),  # noqa: B008
+    conn: Connection = Depends(get_db),  # noqa: B008
 ) -> dict:
     # 1. 按 cid 连表取回片段 + 文档归属 + 工作区 + 删除标记（cid = indexed_chunks.id）
     ctx = indexing.get_citation(conn, cid)
