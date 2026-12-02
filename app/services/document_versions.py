@@ -183,8 +183,8 @@ def _index_new_version(
     version_id: str,
     filename: str,
     content: str,
-) -> None:
-    """交付①：把刚建好的版本交给 2B 切分，并写入当前代次。
+) -> str:
+    """交付①：把刚建好的版本交给 2B 切分，并写入当前代次；返回回写后的状态。
 
     为什么在这里调：
     - 2A 负责产出 `document_version_id`，2B 消费它切分建索引（契约交接①）；
@@ -213,6 +213,12 @@ def _index_new_version(
     if created:
         index_migration.validate_generation(conn, generation_id)
         index_migration.activate_generation(conn, kb.id, generation_id)
+
+    # 交付①第 3 条：2B 的切片已经同步完成，状态回写由 2A 落库。
+    # 不写这一行的话，文档会永远停在 pending（列表看起来“没处理完”），
+    # 但片段其实已经可检索——状态与实际不一致。
+    mark_version_status(conn, version_id, "ready")
+    return "ready"
 
 
 def import_document(
@@ -257,8 +263,8 @@ def import_document(
             parse_status="pending",
         )
         document_repo.set_current_version(conn, document.id, version.id)
-        # 交付①：切分建索引（新库自动建 G1 并激活）
-        _index_new_version(conn, kb, version.id, filename, content)
+        # 交付①：切分建索引（新库自动建 G1 并激活），并回写 ready
+        indexed_status = _index_new_version(conn, kb, version.id, filename, content)
     except Exception:
         # 事务会回滚，但已经落盘的文件要自己收拾
         _discard_original(relative_key)
@@ -268,7 +274,7 @@ def import_document(
         "document_id": document.id,
         "version_id": version.id,
         "version_no": version.version_no,
-        "status": _public_status(version.parse_status),
+        "status": indexed_status,
     }
 
 
@@ -323,8 +329,9 @@ def add_version(
         document_repo.set_current_version(conn, document.id, version.id)
         # 交付①：新版本也要切分建索引，否则检索只找得到旧版本
         kb = kb_repo.get_kb(conn, document.kb_id)
+        indexed_status = _public_status(version.parse_status)
         if kb is not None:
-            _index_new_version(conn, kb, version.id, filename, content)
+            indexed_status = _index_new_version(conn, kb, version.id, filename, content)
     except Exception:
         _discard_original(relative_key)
         raise
@@ -334,7 +341,7 @@ def add_version(
         "document_id": document.id,
         "version_id": version.id,
         "version_no": version.version_no,
-        "status": _public_status(version.parse_status),
+        "status": indexed_status,
     }
 
 

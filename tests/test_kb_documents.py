@@ -81,7 +81,7 @@ def test_import_document_and_list(client, tokens, ids):
     assert response.status_code == 202, response.text
     body = response.json()
     assert body["version_no"] == 1
-    assert body["status"] == "pending"
+    assert body["status"] == "ready"
     assert body["document_id"] and body["version_id"]
 
     documents = client.get(
@@ -89,7 +89,7 @@ def test_import_document_and_list(client, tokens, ids):
     ).json()
     assert [doc["document_id"] for doc in documents] == [body["document_id"]]
     assert documents[0]["latest_version"] == 1
-    assert documents[0]["latest_status"] == "pending"
+    assert documents[0]["latest_status"] == "ready"
 
     versions = client.get(
         f"/documents/{body['document_id']}/versions", headers=_headers(tokens)

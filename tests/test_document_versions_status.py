@@ -148,7 +148,7 @@ def test_add_version_creates_v2(client, tokens, ids):
         f"/documents/{v1['document_id']}/versions", headers=_headers(tokens)
     ).json()
     assert [item["version_no"] for item in versions] == [2, 1]
-    assert all(item["status"] == "pending" for item in versions)
+    assert all(item["status"] == "ready" for item in versions)
 
     docs = client.get(
         f"/workspaces/{kb['workspace_id']}/knowledge-bases/{kb['id']}/documents",
@@ -265,6 +265,8 @@ def test_status_callback_ready(client, tokens, ids):
         client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
     )
 
+    # 导入时切片已同步完成，版本初始就是 ready；先回到 processing 再验证回写链路
+    _mark_status(imported["version_id"], "processing")
     updated = _mark_status(imported["version_id"], "ready")
     assert updated.parse_status == "ready"
     assert updated.failure_reason is None
@@ -304,6 +306,8 @@ def test_retry_after_failure_clears_reason(client, tokens, ids):
         client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
     )
 
+    # 导入后是 ready，模拟 2B 重新处理：ready → processing → failed
+    _mark_status(imported["version_id"], "processing")
     _mark_status(imported["version_id"], "failed", "切分超时")
     _mark_status(imported["version_id"], "processing")
     updated = _mark_status(imported["version_id"], "ready")
@@ -316,6 +320,8 @@ def test_failed_requires_reason(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
     imported = _import_to_kb(client, tokens, kb, "policy.md", "正文")
 
+    # 导入后是 ready；先进入 processing，才能验证“failed 必须带原因”
+    _mark_status(imported["version_id"], "processing")
     with pytest.raises(HTTPException) as excinfo:
         _mark_status(imported["version_id"], "failed")
     assert excinfo.value.status_code == 400
@@ -325,6 +331,7 @@ def test_failed_requires_reason(client, tokens, ids):
 def test_illegal_transition_is_rejected(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
     imported = _import_to_kb(client, tokens, kb, "policy.md", "正文")
+    _mark_status(imported["version_id"], "processing")
     _mark_status(imported["version_id"], "ready")
 
     with pytest.raises(HTTPException) as excinfo:
