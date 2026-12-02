@@ -110,13 +110,14 @@ postgresql://postgres:pyknora123@localhost:5433/pyknora
 docker compose up -d
 ```
 
-**应用迁移**（`migrations/001_init.sql` 建表脚本，可重复执行）：
+**应用迁移**（`migrations/` 按编号顺序执行，均可重复执行）：
 
 ```bash
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/001_init.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/002_add_failure_reason.sql
 ```
 
-**验证数据库**（Python 脚本，确认 9 张表齐全）：
+**验证数据库**（Python 脚本，确认 9 张表 + `failure_reason` 列齐全）：
 
 ```bash
 uv run python scripts/check_db.py
@@ -131,7 +132,7 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # 期望输出 1 passed
+uv run pytest -q              # 期望输出 29 passed, 2 skipped（2 条越权用例等真鉴权）
 ```
 
 **启动服务**：
@@ -163,5 +164,8 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 
 - Day 1 的六份文档已完成；04 的 51 张任务卡已排进五个阶段，依赖检查结果：51 个节点、67 条硬依赖、0 缺失、0 环、0 阶段倒挂。
 - Day 2 的数据库骨架已完成：9 张表（`001_init.sql`）已应用到 `pyknora` 库，`docker-compose.yml` 已配置（复用卷 `pyknora_pgdata`）。
+- Day 2 的 2A（成员二）已落地：契约 D1 #1–#7 与 #9 的原文读取，含知识库 CRUD、文档导入、版本历史、B4 删除、引用二次鉴权。
+- 契约附录 A（待全组确认）已实现：`POST /documents/{did}/versions`（同内容返回 `unchanged`）、`DELETE /documents/{did}`、`mark_version_status()` 状态回写 + `002` 迁移的 `failure_reason`；`pytest` **29 passed / 2 skipped**。
+- 尚未落地：契约 #8 授权检索（成员四）、KB 详情与失败重试（缺口 G1/G4）、2B 的解析与索引（成员三）、真鉴权（成员一）。
 - 技术选型（Vue / FastAPI / PostgreSQL / pgvector / Docker）**全部是初步建议**，状态见 05，未升级为结论。
 - 下一步：先确认 3.1 的四个口径和第 3 节其余待确认项，再进入 TDD（技术设计）。

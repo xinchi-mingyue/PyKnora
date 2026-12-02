@@ -5,6 +5,7 @@
 """
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -35,6 +36,21 @@ async def http_exception_handler(
         status_code=exc.status_code,
         content=body,
         headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """请求体/路径参数校验失败也按契约 D2 返回 {code, message}。
+
+    FastAPI 默认会返回 {"detail": [...]}，与 D2 的统一错误体不一致；
+    这里收敛成 validation_error，细节只进日志。
+    """
+    return JSONResponse(
+        status_code=422,
+        content={"code": "validation_error", "message": "请求参数校验失败"},
     )
 
 
