@@ -28,5 +28,9 @@ def get_db() -> Iterator[Connection]:
     conn = psycopg.connect(dsn)
     try:
         yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

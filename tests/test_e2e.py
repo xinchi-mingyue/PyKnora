@@ -106,7 +106,7 @@ def test_e2e_01_create_upload_search(client, tokens, ids, new_kb):
             "source_type": "upload",
         },
     )
-    assert r.status_code in (200, 201)
+    assert r.status_code in (200, 201, 202)
     body = r.json()
     assert body["status"] in ("pending", "ready")
     doc_id = body["document_id"]
@@ -128,8 +128,10 @@ def test_e2e_01_create_upload_search(client, tokens, ids, new_kb):
 # ---------------------------------------------------------------- Step 4
 
 def test_e2e_02_duplicate_upload(client, tokens, ids, new_kb):
-    """Step 4：同文件重复上传 → 不重复发布。"""
+    """Step 4：同一内容再提交一次 → 不重复发布（契约 B3 / 附录 A G2）。"""
+    require_route(client, "/documents/{did}/versions")
     kb_id, _ = new_kb
+    headers = {"Authorization": tokens["user_a"]}
     payload = {
         "filename": "travel_policy_v1.md",
         "content": "差旅报销制度：住宿上限每天 500 元。",
@@ -137,21 +139,22 @@ def test_e2e_02_duplicate_upload(client, tokens, ids, new_kb):
     }
     url = f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/documents"
 
-    first = client.post(url, headers={"Authorization": tokens["user_a"]}, json=payload)
-    second = client.post(url, headers={"Authorization": tokens["user_a"]}, json=payload)
+    first = client.post(url, headers=headers, json=payload)
+    assert first.status_code in (200, 201, 202)
+    doc_id = first.json()["document_id"]
 
-    assert first.status_code in (200, 201)
-    assert second.status_code in (200, 201)
-    # 第二次应识别为未变化，返回同一版本
-    assert second.json().get("result") == "unchanged" or (
-        second.json()["version_id"] == first.json()["version_id"]
-    )
+    # 契约 D1 #5 与 G2：导入只建新文档，给已有文档加版本才走 /documents/{did}/versions
+    second = client.post(f"/documents/{doc_id}/versions", headers=headers, json=payload)
+    assert second.status_code == 200
+    assert second.json()["result"] == "unchanged"
+    assert second.json()["version_id"] == first.json()["version_id"]
 
 
 # ---------------------------------------------------------------- Step 5
 
 def test_e2e_03_update_to_v2(client, tokens, ids, new_kb):
-    """Step 5：上传修改后的内容 → 生成 v2，检索只返回当前版本。"""
+    """Step 5：提交修改后的内容 → 生成 v2，检索只返回当前版本。"""
+    require_route(client, "/documents/{did}/versions")
     kb_id, _ = new_kb
     url = f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/documents"
     headers = {"Authorization": tokens["user_a"]}
@@ -160,10 +163,15 @@ def test_e2e_03_update_to_v2(client, tokens, ids, new_kb):
         url, headers=headers,
         json={"filename": "travel_policy.md", "content": "住宿上限每天 500 元。", "source_type": "upload"},
     )
+    assert v1.status_code in (200, 201, 202)
+    doc_id = v1.json()["document_id"]
+
+    # 换内容 = 新版本，走附录 A 的 G2 入口，不另建文档
     v2 = client.post(
-        url, headers=headers,
+        f"/documents/{doc_id}/versions", headers=headers,
         json={"filename": "travel_policy.md", "content": "住宿上限每天 600 元。", "source_type": "upload"},
     )
+    assert v2.status_code in (200, 201, 202)
 
     assert v1.json()["version_no"] == 1
     assert v2.json()["version_no"] == 2
