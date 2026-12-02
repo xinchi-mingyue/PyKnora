@@ -59,7 +59,9 @@ def _get_secret() -> str:
 
 
 def _sign(payload: str, secret: str) -> str:
-    return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(
+        secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
 
 
 def issue_token(user_id: str, ttl_seconds: int = 3600) -> str:

@@ -46,6 +46,7 @@ def require_route(client, template: str) -> None:
 
 # ---------------------------------------------------------------- AUTH-01～03 列出知识库
 
+
 def test_auth01_no_token(client, ids):
     """AUTH-01 未登录获取知识库 → 401，且不泄露任何资源。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases")
@@ -89,6 +90,7 @@ def test_auth03_cross_workspace_list(client, tokens, ids):
 
 # ---------------------------------------------------------------- AUTH-04 跨区查文档
 
+
 def test_auth04_cross_workspace_documents(client, tokens, ids):
     """AUTH-04 A 成员用 B 的 kb_id 查文档 → 拒绝，不出现 B 元数据。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}/documents")
@@ -103,6 +105,7 @@ def test_auth04_cross_workspace_documents(client, tokens, ids):
 
 
 # ---------------------------------------------------------------- AUTH-05/06 角色越权
+
 
 def test_auth05_reader_cannot_upload(client, tokens, ids):
     """AUTH-05 reader 上传文档 → 拒绝，且未产生新版本。"""
@@ -129,6 +132,7 @@ def test_auth06_contributor_cannot_delete_kb(client, tokens, ids):
 
 # ---------------------------------------------------------------- AUTH-07 跨区检索
 
+
 def test_auth07_cross_workspace_search(client, tokens, ids):
     """AUTH-07 A 成员检索 B 的片段 → 无命中或拒绝，响应不含正文。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}/search")
@@ -145,6 +149,7 @@ def test_auth07_cross_workspace_search(client, tokens, ids):
 
 
 # ---------------------------------------------------------------- AUTH-08/09/10 引用
+
 
 def test_auth08_cross_workspace_citation(client, tokens, ids):
     """AUTH-08 A 成员打开 B 的引用链接 → 拒绝，不能读原文。"""
@@ -225,6 +230,7 @@ def test_auth11_retired_generation_citation(client, tokens, ids):
 
 
 # ---------------------------------------------------------------- AUTH-12 伪造角色
+
 
 def test_auth12_forged_role_in_body(client, tokens, ids):
     """AUTH-12 通过请求体伪造 role=admin → 拒绝，服务端不信任客户端角色。"""
