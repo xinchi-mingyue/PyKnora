@@ -77,15 +77,21 @@ jobs:
           echo "PostgreSQL 30 次探测仍未就绪" >&2
           exit 1
 
-      - name: 应用迁移（第一遍）
+      - name: 应用迁移（第一遍，按文件名顺序执行全部）
         run: |
-          docker exec -i ${{ job.services.postgres.id }} \
-            psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < migrations/001_init.sql
+          for f in migrations/*.sql; do
+            echo "== $f =="
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
 
       - name: 幂等性验证（第二遍必须同样成功）
         run: |
-          docker exec -i ${{ job.services.postgres.id }} \
-            psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < migrations/001_init.sql
+          for f in migrations/*.sql; do
+            echo "== $f =="
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
 
       - name: mypy 摸底（第一版不作门禁）
         continue-on-error: true
