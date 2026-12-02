@@ -2,9 +2,9 @@
 
 三个夹具：client / tokens / ids。
 
-- `tokens` 里的值**必须是数据库里真实存在的 users.id**：
-  假鉴权桩会把 `Bearer` 后面的字符串直接当作 user_id，
-  所以 token 写短名字（如 "a"）会导致后续 SQL 查不到用户。
+- `tokens` 里的值是**服务端签发的签名令牌**（契约 v0.3）：
+  `issue_token()` 用 HMAC 对 `"{users.id}.{过期时间}"` 签名，`get_principal()` 验签后才得出身份。
+  令牌由服务端签发，要用户 ID 请直接用 `ID[...]`，不要从令牌反解。
 - `ids` 由 fixture 真正写进数据库，使用**固定 UUID + ON CONFLICT DO NOTHING**，
   可以重复执行、不需要每次清库。
 - 前置条件：`docker compose up -d` 且已应用 `migrations/001_init.sql`。
@@ -29,6 +29,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.identity import issue_token
 from app.main import app
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,13 +103,13 @@ def client() -> TestClient:
 def tokens() -> dict[str, str]:
     """三个测试身份。
 
-    值直接带数据库里的 users.id —— 假鉴权桩把 Bearer 后的字符串当 user_id，
-    写短名字（"a"）会导致查不到成员关系。
+    值是 `issue_token()` 为数据库里真实存在的 users.id 签发的令牌（契约 v0.3）。
+    令牌由服务端签发，要用户 ID 请直接用 `ID[...]`，不要从令牌反解。
     """
     return {
-        "user_a": f"Bearer {ID['user_a']}",       # 工作区 A 的 contributor
-        "admin_a": f"Bearer {ID['admin_a']}",     # 工作区 A 的 admin
-        "user_b": f"Bearer {ID['user_b']}",       # 工作区 B 的 reader
+        "user_a": f"Bearer {issue_token(ID['user_a'])}",       # 工作区 A 的 contributor
+        "admin_a": f"Bearer {issue_token(ID['admin_a'])}",     # 工作区 A 的 admin
+        "user_b": f"Bearer {issue_token(ID['user_b'])}",       # 工作区 B 的 reader
     }
 
 

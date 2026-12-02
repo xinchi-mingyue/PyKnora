@@ -1,18 +1,31 @@
-"""可信身份（契约 A1 / C2）。
+"""可信身份（契约 A1 / C2，v0.3 签名令牌）。
 
-⚠️ 波次 1 的假鉴权桩：只从 Authorization 头里取出一个字符串当 user_id，
-   **完全没有校验令牌真伪**。下午由成员一换成真实实现（验签 + 过期 + 会话）。
+令牌由服务端签发并签名：``issue_token()`` 用 HMAC-SHA256 对
+``"{user_id}.{expire_at_unix}"`` 计算签名，``get_principal()`` 验签 + 验有效期后
+才得出 Principal。
 
-契约 A1 的唯一原则依然适用：Principal 只能由服务端从已验证的令牌推导，
-绝不能从请求体、查询参数或可伪造的请求头（如 X-User-Id）读取。
+- 禁止把 users.id 直接当令牌：该值在测试夹具和仓库历史中公开，无法作为凭据。
+- Principal 只能由服务端从**已验证**的令牌推导，绝不能从请求体、查询参数或
+  可伪造的请求头（如 X-User-Id）读取。
+
+密钥来自环境变量 ``AUTH_SECRET``；读不到时退回开发默认值并打 WARNING（仅限本地开发）。
 """
 
+import hashlib
+import hmac
 import logging
+import os
+import time
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
 
+import app.config  # noqa: F401  # 导入即加载 .env，把 AUTH_SECRET 补进 os.environ
+
 logger = logging.getLogger(__name__)
+
+_DEV_DEFAULT_SECRET = "pyknora-dev-secret-CHANGE-ME"
+_SECRET: str | None = None
 
 
 @dataclass(frozen=True)
@@ -22,24 +35,73 @@ class Principal:
     user_id: str
 
 
-async def get_principal(authorization: str | None = Header(None)) -> Principal:
-    """从 `Authorization: Bearer <token>` 解析出 Principal。
+def _unauthorized(message: str) -> HTTPException:
+    """契约 A2：未认证一律 401，错误体 {code, message}。"""
+    return HTTPException(
+        status_code=401,
+        detail={"code": "unauthenticated", "message": message},
+    )
 
-    桩实现：把 Bearer 后面的字符串直接当 user_id，不做任何校验。
-    缺失或格式不对时按契约 A2 返回 401。
+
+def _get_secret() -> str:
+    """读取签名密钥；只在没有设置 AUTH_SECRET 时警告一次。"""
+    global _SECRET
+    if _SECRET is None:
+        env = os.environ.get("AUTH_SECRET")
+        if env:
+            _SECRET = env
+        else:
+            logger.warning(
+                "[AUTH] 未设置 AUTH_SECRET，正在使用开发默认密钥——仅限本地开发，禁止用于任何共享环境"
+            )
+            _SECRET = _DEV_DEFAULT_SECRET
+    return _SECRET
+
+
+def _sign(payload: str, secret: str) -> str:
+    return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def issue_token(user_id: str, ttl_seconds: int = 3600) -> str:
+    """签发一个带签名的访问令牌。
+
+    格式：``{user_id}.{expire_at_unix}.{hmac_sha256_hex}``。
+    """
+    expire_at = int(time.time()) + ttl_seconds
+    payload = f"{user_id}.{expire_at}"
+    return f"{payload}.{_sign(payload, _get_secret())}"
+
+
+async def get_principal(authorization: str | None = Header(None)) -> Principal:
+    """从 ``Authorization: Bearer <token>`` 解析出 Principal。
+
+    验签和验有效期都通过才返回；缺失、格式错误、签名不对、已过期一律 401（不返回 422）。
     """
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(
-            status_code=401,
-            detail={"code": "unauthenticated", "message": "缺少或格式错误的 Authorization 头"},
-        )
+        raise _unauthorized("缺少或格式错误的 Authorization 头")
 
-    uid = authorization[len("bearer ") :].strip()
-    if not uid:
-        raise HTTPException(
-            status_code=401,
-            detail={"code": "unauthenticated", "message": "Authorization 头里没有令牌"},
-        )
+    token = authorization[len("bearer ") :].strip()
+    if not token:
+        raise _unauthorized("Authorization 头里没有令牌")
 
-    logger.warning("[STUB] 假鉴权生效：未校验令牌，user_id=%s", uid)
-    return Principal(user_id=uid)
+    # user_id 理论上可以含 "."，所以从右边切两刀
+    parts = token.rsplit(".", 2)
+    if len(parts) != 3:
+        raise _unauthorized("令牌无效或已过期")
+    user_id, expire_raw, signature = parts
+
+    expected = _sign(f"{user_id}.{expire_raw}", _get_secret())
+    if not hmac.compare_digest(expected, signature):
+        raise _unauthorized("令牌无效或已过期")
+
+    try:
+        expire_at = int(expire_raw)
+    except ValueError:
+        raise _unauthorized("令牌无效或已过期") from None
+    if time.time() > expire_at:
+        raise _unauthorized("令牌无效或已过期")
+
+    if not user_id:
+        raise _unauthorized("令牌无效或已过期")
+
+    return Principal(user_id=user_id)
