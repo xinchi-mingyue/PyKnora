@@ -20,7 +20,9 @@ _COLUMNS = """
 """
 
 
-def create_kb(conn: Connection, workspace_id: str, name: str, description: str = "") -> KnowledgeBase:
+def create_kb(
+    conn: Connection, workspace_id: str, name: str, description: str = ""
+) -> KnowledgeBase:
     with conn.cursor(row_factory=class_row(KnowledgeBase)) as cur:
         cur.execute(
             f"""
@@ -33,7 +35,9 @@ def create_kb(conn: Connection, workspace_id: str, name: str, description: str =
         return cur.fetchone()
 
 
-def get_kb(conn: Connection, kb_id: str, *, include_deleted: bool = False) -> KnowledgeBase | None:
+def get_kb(
+    conn: Connection, kb_id: str, *, include_deleted: bool = False
+) -> KnowledgeBase | None:
     sql = f"SELECT {_COLUMNS} FROM knowledge_bases WHERE id = %s::uuid"
     if not include_deleted:
         sql += " AND deleted_at IS NULL"

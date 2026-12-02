@@ -21,8 +21,12 @@ def _clean_name(name: str) -> str:
     return cleaned
 
 
-def create(conn: Connection, workspace_id: str, name: str, description: str = "") -> KnowledgeBase:
-    return kb_repo.create_kb(conn, workspace_id, _clean_name(name), (description or "").strip())
+def create(
+    conn: Connection, workspace_id: str, name: str, description: str = ""
+) -> KnowledgeBase:
+    return kb_repo.create_kb(
+        conn, workspace_id, _clean_name(name), (description or "").strip()
+    )
 
 
 def list_for_workspace(conn: Connection, workspace_id: str) -> list[KnowledgeBase]:

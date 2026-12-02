@@ -72,8 +72,7 @@ def _fold_width(char: str) -> str:
 
 def normalize_content(text: str) -> str:
     """规范化内容：去 BOM → 统一换行 → NFC → 折全角字母数字 → 去行尾空白 → 去首尾空白。"""
-    if text.startswith(BOM):
-        text = text[len(BOM) :]
+    text = text.removeprefix(BOM)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = unicodedata.normalize("NFC", text)
     text = "".join(_fold_width(char) for char in text)
@@ -191,7 +190,9 @@ def import_document(
 
     document_id = str(uuid4())
     version_id = str(uuid4())
-    relative_key = _write_original(kb.workspace_id, document_id, version_id, suffix, content)
+    relative_key = _write_original(
+        kb.workspace_id, document_id, version_id, suffix, content
+    )
 
     try:
         source = document_repo.create_source(
@@ -254,7 +255,9 @@ def add_version(
         }
 
     version_id = str(uuid4())
-    relative_key = _write_original(document.workspace_id, document.id, version_id, suffix, content)
+    relative_key = _write_original(
+        document.workspace_id, document.id, version_id, suffix, content
+    )
 
     try:
         source = document_repo.create_source(

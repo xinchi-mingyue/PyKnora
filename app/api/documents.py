@@ -14,8 +14,8 @@ HTTP 层不开放状态回写接口——契约没有这条路径，也不该让
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
-from pydantic import BaseModel, Field
 from psycopg import Connection
+from pydantic import BaseModel, Field
 
 from app import errors
 from app.auth.identity import Principal, get_principal

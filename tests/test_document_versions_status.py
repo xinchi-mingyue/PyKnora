@@ -64,7 +64,9 @@ def _run_in_db(fn):
 
 def _mark_status(version_id: str, status: str, reason: str | None = None):
     return _run_in_db(
-        lambda conn: document_service.mark_version_status(conn, version_id, status, reason)
+        lambda conn: document_service.mark_version_status(
+            conn, version_id, status, reason
+        )
     )
 
 
@@ -78,7 +80,8 @@ def _seed_chunk(version_id: str, kb_id: str, text: str = "差旅报销制度正�
 
     def _do(conn):
         generation_id = conn.execute(
-            "SELECT active_generation_id FROM knowledge_bases WHERE id = %s::uuid", (kb_id,)
+            "SELECT active_generation_id FROM knowledge_bases WHERE id = %s::uuid",
+            (kb_id,),
         ).fetchone()[0]
         if generation_id is None:
             generation_id = conn.execute(
@@ -123,10 +126,16 @@ def _count_chunks(version_id: str) -> int:
 
 def test_add_version_creates_v2(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
-    v1 = _import_to_kb(client, tokens, kb, "travel_policy_v1.md", "差旅制度 v1：住宿上限 500 元。")
+    v1 = _import_to_kb(
+        client, tokens, kb, "travel_policy_v1.md", "差旅制度 v1：住宿上限 500 元。"
+    )
 
     response = _add_version(
-        client, tokens, v1["document_id"], "travel_policy_v2.md", "差旅制度 v2：住宿上限 600 元。"
+        client,
+        tokens,
+        v1["document_id"],
+        "travel_policy_v2.md",
+        "差旅制度 v2：住宿上限 600 元。",
     )
     assert response.status_code == 202, response.text
     body = response.json()
@@ -153,7 +162,9 @@ def test_duplicate_content_returns_unchanged(client, tokens, ids):
     text = "差旅制度：住宿上限 500 元。"
     v1 = _import_to_kb(client, tokens, kb, "travel_policy_v1.md", text)
 
-    response = _add_version(client, tokens, v1["document_id"], "travel_policy_copy.md", text)
+    response = _add_version(
+        client, tokens, v1["document_id"], "travel_policy_copy.md", text
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["result"] == "unchanged"
@@ -169,10 +180,16 @@ def test_duplicate_content_returns_unchanged(client, tokens, ids):
 def test_duplicate_after_normalization_is_unchanged(client, tokens, ids):
     """契约议题二：CRLF / 首尾空白 / 全角数字规范化后相同，就算同一内容。"""
     kb = _create_kb(client, tokens, ids)
-    v1 = _import_to_kb(client, tokens, kb, "policy.md", "住宿上限５００元\r\n餐补 100 元。")
+    v1 = _import_to_kb(
+        client, tokens, kb, "policy.md", "住宿上限５００元\r\n餐补 100 元。"
+    )
 
     response = _add_version(
-        client, tokens, v1["document_id"], "policy_copy.md", "\n住宿上限500元\n餐补 100 元。\n"
+        client,
+        tokens,
+        v1["document_id"],
+        "policy_copy.md",
+        "\n住宿上限500元\n餐补 100 元。\n",
     )
     assert response.status_code == 200, response.text
     assert response.json()["result"] == "unchanged"
@@ -198,11 +215,16 @@ def test_add_version_to_missing_document_is_404(client, tokens, ids):
 def test_delete_document_cascades_chunks_and_citation(client, tokens, ids):
     """AUTH-10 的直接版本：删文档后旧 Chunk ID 取不到正文，B4 第②步确实执行。"""
     kb = _create_kb(client, tokens, ids)
-    imported = _import_to_kb(client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。")
+    imported = _import_to_kb(
+        client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
+    )
     chunk_id = _seed_chunk(imported["version_id"], kb["id"])
 
     # 删之前能读到
-    assert client.get(f"/citations/{chunk_id}", headers=_headers(tokens)).status_code == 200
+    assert (
+        client.get(f"/citations/{chunk_id}", headers=_headers(tokens)).status_code
+        == 200
+    )
 
     response = client.delete(
         f"/documents/{imported['document_id']}", headers=_headers(tokens)
@@ -210,10 +232,14 @@ def test_delete_document_cascades_chunks_and_citation(client, tokens, ids):
     assert response.status_code == 204, response.text
 
     assert _count_chunks(imported["version_id"]) == 0
-    assert client.get(f"/citations/{chunk_id}", headers=_headers(tokens)).status_code == 404
     assert (
-        client.get(f"/documents/{imported['document_id']}/versions", headers=_headers(tokens))
-        .status_code
+        client.get(f"/citations/{chunk_id}", headers=_headers(tokens)).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/documents/{imported['document_id']}/versions", headers=_headers(tokens)
+        ).status_code
         == 404
     )
 
@@ -235,7 +261,9 @@ def test_deleted_document_is_not_in_list(client, tokens, ids):
 
 def test_status_callback_ready(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
-    imported = _import_to_kb(client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。")
+    imported = _import_to_kb(
+        client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
+    )
 
     updated = _mark_status(imported["version_id"], "ready")
     assert updated.parse_status == "ready"
@@ -250,7 +278,9 @@ def test_status_callback_ready(client, tokens, ids):
 
 def test_status_callback_failed_records_reason(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
-    imported = _import_to_kb(client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。")
+    imported = _import_to_kb(
+        client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
+    )
 
     _mark_status(imported["version_id"], "processing")
     _mark_status(imported["version_id"], "failed", "PDF 解析失败：文档已加密")
@@ -270,7 +300,9 @@ def test_status_callback_failed_records_reason(client, tokens, ids):
 
 def test_retry_after_failure_clears_reason(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
-    imported = _import_to_kb(client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。")
+    imported = _import_to_kb(
+        client, tokens, kb, "policy.md", "差旅制度：住宿上限 500 元。"
+    )
 
     _mark_status(imported["version_id"], "failed", "切分超时")
     _mark_status(imported["version_id"], "processing")
@@ -353,7 +385,9 @@ def test_non_member_cannot_add_version(client, tokens, ids):
     assert ids["secret_marker"] not in response.text
 
 
-@pytest.mark.skip(reason="require() 仍是放行桩：跨工作区访问文档目前会成功，等成员一接真鉴权")
+@pytest.mark.skip(
+    reason="require() 仍是放行桩：跨工作区访问文档目前会成功，等成员一接真鉴权"
+)
 def test_cross_workspace_document_is_404(client, tokens, ids):
     response = client.delete(f"/documents/{ids['doc_b']}", headers=_headers(tokens))
     assert response.status_code == 404

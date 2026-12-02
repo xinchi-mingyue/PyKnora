@@ -63,7 +63,14 @@ def create_source(
             VALUES (%s::uuid, 'upload', %s, %s, %s::uuid, %s, %s)
             RETURNING {_SOURCE_COLUMNS}
             """,
-            (workspace_id, source_locator, source_title, imported_by, original_filename, mime_type),
+            (
+                workspace_id,
+                source_locator,
+                source_title,
+                imported_by,
+                original_filename,
+                mime_type,
+            ),
         )
         return cur.fetchone()
 
@@ -107,12 +114,21 @@ def create_version(
              WHERE document_id = %s::uuid
             RETURNING {_VERSION_COLUMNS}
             """,
-            (version_id, document_id, source_id, content_sha256, parse_status, document_id),
+            (
+                version_id,
+                document_id,
+                source_id,
+                content_sha256,
+                parse_status,
+                document_id,
+            ),
         )
         return cur.fetchone()
 
 
-def get_document(conn: Connection, document_id: str, *, include_deleted: bool = False) -> Document | None:
+def get_document(
+    conn: Connection, document_id: str, *, include_deleted: bool = False
+) -> Document | None:
     sql = f"SELECT {_DOCUMENT_COLUMNS} FROM documents WHERE id = %s::uuid"
     if not include_deleted:
         sql += " AND deleted_at IS NULL"
@@ -258,11 +274,16 @@ def delete_document_cascade(conn: Connection, document_id: str) -> None:
     """
     # ① 解开 documents → document_versions 的指针，否则第③步会被外键挡住
     conn.execute(
-        "UPDATE documents SET current_version_id = NULL WHERE id = %s::uuid", (document_id,)
+        "UPDATE documents SET current_version_id = NULL WHERE id = %s::uuid",
+        (document_id,),
     )
     # ② 删片段（SQL 由成员三维护，见 repositories/indexing.py）
     indexing_repo.delete_chunks_by_document(conn, document_id)
     # ③ 删版本
-    conn.execute("DELETE FROM document_versions WHERE document_id = %s::uuid", (document_id,))
+    conn.execute(
+        "DELETE FROM document_versions WHERE document_id = %s::uuid", (document_id,)
+    )
     # ④ 逻辑删文档；硬删要另改，且需过契约缺口 G3 的签字
-    conn.execute("UPDATE documents SET deleted_at = now() WHERE id = %s::uuid", (document_id,))
+    conn.execute(
+        "UPDATE documents SET deleted_at = now() WHERE id = %s::uuid", (document_id,)
+    )

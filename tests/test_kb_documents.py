@@ -33,7 +33,9 @@ def test_create_list_update_delete(client, tokens, ids):
     assert any(item["id"] == kb["id"] for item in listed)
 
     new_name = kb["name"] + "-改"
-    patched = client.patch(_url(ids, f"/{kb['id']}"), json={"name": new_name}, headers=_headers(tokens))
+    patched = client.patch(
+        _url(ids, f"/{kb['id']}"), json={"name": new_name}, headers=_headers(tokens)
+    )
     assert patched.status_code == 200, patched.text
     assert patched.json()["name"] == new_name
     assert patched.json()["description"] == "2A 测试"  # 没传的字段保持原值
@@ -42,7 +44,9 @@ def test_create_list_update_delete(client, tokens, ids):
     assert deleted.status_code == 204
 
     listed_after = client.get(_url(ids), headers=_headers(tokens)).json()
-    assert all(item["id"] != kb["id"] for item in listed_after), "删除后列表不得再返回该库"
+    assert all(item["id"] != kb["id"] for item in listed_after), (
+        "删除后列表不得再返回该库"
+    )
 
 
 def test_create_kb_name_validation(client, tokens, ids):
@@ -58,7 +62,9 @@ def test_create_kb_name_validation(client, tokens, ids):
 
 
 def test_kb_of_other_workspace_is_404(client, tokens, ids):
-    response = client.patch(_url(ids, f"/{ids['kb_b']}"), json={"name": "越权"}, headers=_headers(tokens))
+    response = client.patch(
+        _url(ids, f"/{ids['kb_b']}"), json={"name": "越权"}, headers=_headers(tokens)
+    )
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
 
@@ -78,18 +84,25 @@ def test_import_document_and_list(client, tokens, ids):
     assert body["status"] == "pending"
     assert body["document_id"] and body["version_id"]
 
-    documents = client.get(_url(ids, f"/{kb['id']}/documents"), headers=_headers(tokens)).json()
+    documents = client.get(
+        _url(ids, f"/{kb['id']}/documents"), headers=_headers(tokens)
+    ).json()
     assert [doc["document_id"] for doc in documents] == [body["document_id"]]
     assert documents[0]["latest_version"] == 1
     assert documents[0]["latest_status"] == "pending"
 
-    versions = client.get(f"/documents/{body['document_id']}/versions", headers=_headers(tokens)).json()
+    versions = client.get(
+        f"/documents/{body['document_id']}/versions", headers=_headers(tokens)
+    ).json()
     assert len(versions) == 1
     assert versions[0]["version_no"] == 1
     assert len(versions[0]["sha256_prefix"]) == 12
 
     # 收尾：删库会把文档按 B4 一起清掉
-    assert client.delete(_url(ids, f"/{kb['id']}"), headers=_headers(tokens)).status_code == 204
+    assert (
+        client.delete(_url(ids, f"/{kb['id']}"), headers=_headers(tokens)).status_code
+        == 204
+    )
 
 
 def test_import_rejects_bad_type_and_size(client, tokens, ids):
@@ -139,10 +152,15 @@ def test_delete_kb_cascades_documents(client, tokens, ids):
         headers=_headers(tokens),
     ).json()
 
-    assert client.delete(_url(ids, f"/{kb['id']}"), headers=_headers(tokens)).status_code == 204
+    assert (
+        client.delete(_url(ids, f"/{kb['id']}"), headers=_headers(tokens)).status_code
+        == 204
+    )
 
     # 文档已按 B4 逻辑删除：版本历史必须 404，不能还能取到
-    versions = client.get(f"/documents/{imported['document_id']}/versions", headers=_headers(tokens))
+    versions = client.get(
+        f"/documents/{imported['document_id']}/versions", headers=_headers(tokens)
+    )
     assert versions.status_code == 404
     assert versions.json()["code"] == "not_found"
 
@@ -158,7 +176,9 @@ def test_citation_returns_content(client, tokens, ids):
 
 
 def test_deleted_document_citation_is_404(client, tokens, ids):
-    response = client.get(f"/citations/{ids['deleted_citation']}", headers=_headers(tokens))
+    response = client.get(
+        f"/citations/{ids['deleted_citation']}", headers=_headers(tokens)
+    )
     assert response.status_code == 404
     # 拒绝时不得带出 B 工作区的任何正文标记
     assert ids["secret_marker"] not in response.text
@@ -171,7 +191,9 @@ def test_unknown_citation_is_404(client, tokens, ids):
 
 
 def test_document_versions_of_existing_doc(client, tokens, ids):
-    response = client.get(f"/documents/{ids['doc_a']}/versions", headers=_headers(tokens))
+    response = client.get(
+        f"/documents/{ids['doc_a']}/versions", headers=_headers(tokens)
+    )
     assert response.status_code == 200, response.text
     versions = response.json()
     assert versions and versions[0]["status"] == "ready"

@@ -10,8 +10,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
-from pydantic import BaseModel, Field
 from psycopg import Connection
+from pydantic import BaseModel, Field
 
 from app.auth.identity import Principal, get_principal
 from app.auth.policy import require
@@ -32,7 +32,9 @@ class KnowledgeBaseUpdate(BaseModel):
     description: str | None = None
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, summary="创建知识库（契约 D1 #1）")
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, summary="创建知识库（契约 D1 #1）"
+)
 async def create_knowledge_base(
     wid: UUID,
     body: KnowledgeBaseCreate,
@@ -66,7 +68,11 @@ async def update_knowledge_base(
     return kb_service.update(conn, kb, body.name, body.description)
 
 
-@router.delete("/{kid}", status_code=status.HTTP_204_NO_CONTENT, summary="逻辑删除知识库（契约 D1 #4）")
+@router.delete(
+    "/{kid}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="逻辑删除知识库（契约 D1 #4）",
+)
 async def delete_knowledge_base(
     wid: UUID,
     kid: UUID,

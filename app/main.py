@@ -40,7 +40,9 @@ async def http_exception_handler(
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
     """请求体/路径参数校验失败也按契约 D2 返回 {code, message}。
 
     FastAPI 默认会返回 {"detail": [...]}，与 D2 的统一错误体不一致；

@@ -106,7 +106,9 @@ def _isolated_storage(tmp_path_factory, monkeypatch):
     """
     from app.services import document_versions
 
-    monkeypatch.setattr(document_versions, "STORAGE_ROOT", tmp_path_factory.mktemp("storage"))
+    monkeypatch.setattr(
+        document_versions, "STORAGE_ROOT", tmp_path_factory.mktemp("storage")
+    )
 
 
 @pytest.fixture
