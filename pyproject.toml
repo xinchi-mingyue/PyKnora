@@ -22,3 +22,25 @@ package = false
 pythonpath = ["."]
 testpaths = ["tests"]
 
+[dependency-groups]
+# CI 专用工具：只有 `uv sync --group ci` 才装；组员默认 `uv sync` 不会多装。
+ci = [
+    "mypy==2.4.1",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+
+[tool.ruff]
+line-length = 88
+# docs/ 下的 Markdown 里也有 Python 代码块，ruff 0.17 会一并格式化；
+# 这些是已签字的设计文档，不能被工具改写，所以整体排除。
+extend-exclude = ["docs"]
+
+[tool.mypy]
+# 宽松起步：本项目大量函数尚未标注类型，第一版只做摸底，不作门禁（CI 里 continue-on-error）。
+python_version = "3.13"
+ignore_missing_imports = true
+disallow_untyped_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+
