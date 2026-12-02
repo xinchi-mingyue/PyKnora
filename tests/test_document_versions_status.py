@@ -71,10 +71,10 @@ def _mark_status(version_id: str, status: str, reason: str | None = None):
 
 
 def _seed_chunk(version_id: str, kb_id: str, text: str = "差旅报销制度正文片段") -> str:
-    """模拟 2B 已建索引：给某个版本插一条片段（测试数据，不是业务代码）。
+    """给某个版本补一条片段（测试数据，不是业务代码）。
 
-    新建的知识库还没有代次（active_generation_id 为空），这里补一个，
-    否则 indexed_chunks.generation_id 的非空约束会挡住。
+    导入链路现在会真的调用 2B 索引、写 chunk_no=1；这里用 9001 避开真实片段的
+    编号，否则会撞唯一约束 (generation_id, document_version_id, chunk_no)。
     """
     chunk_id = str(uuid4())
 
@@ -97,7 +97,7 @@ def _seed_chunk(version_id: str, kb_id: str, text: str = "差旅报销制度正�
             """
             INSERT INTO indexed_chunks
                 (id, generation_id, document_version_id, chunk_no, content, source_position)
-            VALUES (%s::uuid, %s::uuid, %s::uuid, 1, %s, %s)
+            VALUES (%s::uuid, %s::uuid, %s::uuid, 9001, %s, %s)
             """,
             (
                 chunk_id,

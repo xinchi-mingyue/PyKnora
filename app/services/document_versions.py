@@ -28,6 +28,9 @@ from psycopg import Connection
 from app import errors
 from app.models.entities import Document, DocumentVersion, KnowledgeBase
 from app.repositories import documents as document_repo
+from app.repositories import knowledge_bases as kb_repo
+from app.services import index_migration
+from app.services.indexing import DEFAULT_CHUNK_CFG, index_version
 
 MAX_CONTENT_BYTES = 1024 * 1024
 ALLOWED_SUFFIXES = {".txt": "text/plain", ".md": "text/markdown"}
@@ -174,6 +177,44 @@ def read_original(conn: Connection, version_id: str) -> dict:
 # ------------------------------------------------------------------ 业务操作
 
 
+def _index_new_version(
+    conn: Connection,
+    kb: KnowledgeBase,
+    version_id: str,
+    filename: str,
+    content: str,
+) -> None:
+    """交付①：把刚建好的版本交给 2B 切分，并写入当前代次。
+
+    为什么在这里调：
+    - 2A 负责产出 `document_version_id`，2B 消费它切分建索引（契约交接①）；
+    - 新库还没有任何代次时，先建 G1、写完这一份再校验并激活——
+      `validate_generation` 要求该库每个未删除文档的当前版本都有片段，
+      此刻只有这一份，正好满足；
+    - 已有 active 代次时直接写入该代次：换内容 = 新版本，不新开代次
+      （契约 B：v2 与 G2 不是一回事）。
+    """
+    generation_id = kb.active_generation_id
+    created = generation_id is None
+    if created:
+        generation_id = index_migration.start_generation(
+            conn, kb.id, index_migration.config_fingerprint(DEFAULT_CHUNK_CFG)
+        )
+
+    index_version(
+        conn,
+        generation_id=generation_id,
+        document_version_id=version_id,
+        parsed_text=content,
+        filename=filename,
+        cfg=DEFAULT_CHUNK_CFG,
+    )
+
+    if created:
+        index_migration.validate_generation(conn, generation_id)
+        index_migration.activate_generation(conn, kb.id, generation_id)
+
+
 def import_document(
     conn: Connection,
     kb: KnowledgeBase,
@@ -216,6 +257,8 @@ def import_document(
             parse_status="pending",
         )
         document_repo.set_current_version(conn, document.id, version.id)
+        # 交付①：切分建索引（新库自动建 G1 并激活）
+        _index_new_version(conn, kb, version.id, filename, content)
     except Exception:
         # 事务会回滚，但已经落盘的文件要自己收拾
         _discard_original(relative_key)
@@ -278,6 +321,10 @@ def add_version(
             parse_status="pending",
         )
         document_repo.set_current_version(conn, document.id, version.id)
+        # 交付①：新版本也要切分建索引，否则检索只找得到旧版本
+        kb = kb_repo.get_kb(conn, document.kb_id)
+        if kb is not None:
+            _index_new_version(conn, kb, version.id, filename, content)
     except Exception:
         _discard_original(relative_key)
         raise

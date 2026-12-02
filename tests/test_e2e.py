@@ -119,7 +119,8 @@ def test_e2e_01_create_upload_search(client, tokens, ids, new_kb):
     s = client.post(
         f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/search",
         headers={"Authorization": tokens["user_a"]},
-        json={"query": "住宿报销上限", "top_k": 5},
+        # 关键词检索是子串匹配：正文里写的是"住宿上限"，检索词必须命中它
+        json={"query": "住宿上限", "top_k": 5},
     )
     assert s.status_code == 200
     items = s.json().get("items", [])
