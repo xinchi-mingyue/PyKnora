@@ -52,7 +52,7 @@ async def import_document(
         raise errors.invalid_input("今日只支持 source_type=upload")
 
     kb = kb_service.get_in_workspace(conn, str(wid), str(kid))
-    await require(principal, kb.workspace_id, "doc:write")
+    await require(principal, kb.workspace_id, "document:write")
 
     return document_service.import_document(
         conn,
@@ -81,7 +81,7 @@ async def add_document_version(
 
     document: Document = document_service.get_document_or_404(conn, str(did))
     # did 的归属从库里查，不信任 URL（契约 A4）
-    await require(principal, document.workspace_id, "doc:write")
+    await require(principal, document.workspace_id, "document:write")
 
     result = document_service.add_version(
         conn,
@@ -106,7 +106,7 @@ async def list_documents(
     conn: Connection = Depends(get_db),
 ) -> list[dict]:
     kb = kb_service.get_in_workspace(conn, str(wid), str(kid))
-    await require(principal, kb.workspace_id, "doc:read")
+    await require(principal, kb.workspace_id, "document:read")
     return document_service.list_documents(conn, kb)
 
 
@@ -121,7 +121,7 @@ async def list_document_versions(
 ) -> list[dict]:
     document: Document = document_service.get_document_or_404(conn, str(did))
     # did 的归属工作区必须从库里查，不能信任 URL（契约 A4）
-    await require(principal, document.workspace_id, "doc:read")
+    await require(principal, document.workspace_id, "document:read")
     return document_service.list_versions(conn, document.id)
 
 
@@ -137,6 +137,6 @@ async def delete_document(
 ) -> Response:
     """按 B4 四步：解指针 → 删片段 → 删版本 → 逻辑删文档，同一事务。"""
     document: Document = document_service.get_document_or_404(conn, str(did))
-    await require(principal, document.workspace_id, "doc:delete")
+    await require(principal, document.workspace_id, "document:write")
     document_service.delete_document(conn, document)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -29,6 +29,6 @@ async def get_citation(
 ) -> dict:
     payload = citation_service.get_citation_content(conn, str(cid))
     # 第一处鉴权：用片段所属的真实工作区，不用 URL 参数
-    await require(principal, payload["workspace_id"], "citation:read")
+    await require(principal, payload["workspace_id"], "document:read")
     payload.pop("workspace_id")
     return payload
