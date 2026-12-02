@@ -119,7 +119,9 @@ DDL 的 CHECK 已经把 5 个值写死，加不了新状态，也不打算加。
 □ 构建中途抛异常 → G2 'failed'，active_generation_id 仍是 G1，检索照常
 □ 校验不过 → 拒绝激活
 □ 给一个别的 kb 的 gen_id → 抛异常且 pointer 未变
-□ 回滚后指针切回 G1；AUTH-11 场景成立（旧代次读受限文档仍被拒）
+□ 回滚后指针切回 G1、片段一行没少；目标一片都没有时拒绝
+  AUTH-11 的 403/404 不在本模块：这里只证到数据层——已删文档的片段被
+  delete_document_chunks 在所有代次删光，回滚不可能把它复活。断言归成员四/五。
 
 ================================================================================
 TODO
@@ -127,13 +129,14 @@ TODO
 [x] T3-12 config_fingerprint
 [x] T3-13 start_generation + fill_generation（building 期间不碰 pointer）
 [x] T3-14 validate_generation（四项）+ activate_generation（服务层校验）
-[ ] T3-15 rollback_generation + 失败路径两个测试
+[x] T3-15 rollback_generation（retired→active）+ 失败路径两个测试
 [ ] T3-16 scripts/switch_generation.py（--build / --to / --rollback）
 [ ] AUTH-11 数据构造说明交给成员四/五，断言由测试负责
 
 本文件 2026-12-01 20:20 建立骨架；22:25 补上指纹、建代次、填充；
-22:40 补上校验与激活（building→ready、ready→active、旧 active→retired）。
-rollback 仍为空，调用会 AttributeError——这是刻意的。
+22:40 补上校验与激活（building→ready、ready→active、旧 active→retired）；
+2026-12-02 10:10 补上回滚（retired→active），切换逻辑抽成 _switch_to 共用。
+五态六条边至此全部落地；只剩 T3-16 的脚本。
 """
 
 from __future__ import annotations
@@ -157,6 +160,7 @@ __all__ = [
     "fill_generation",
     "validate_generation",
     "activate_generation",
+    "rollback_generation",
 ]
 
 
@@ -703,20 +707,20 @@ def _abandon(conn, gen_id: str) -> None:
 
 
 # ==============================================================================
-# 激活：ready → active，旧 active → retired
+# 切换：一条共用路径，两个入口（激活 / 回滚）
 # ==============================================================================
 
-# 锁 kb 行。两个并发激活必须串行，否则两边都读到同一个旧指针，
+# 锁 kb 行。两个并发切换必须串行，否则两边都读到同一个旧指针，
 # 各自退休、各自激活，最后指针指向谁由提交顺序决定。
 # deleted_at 一起读回来，省一次往返：给已删知识库切索引没有意义。
-_SELECT_KB_FOR_ACTIVATE_SQL = """
+_SELECT_KB_FOR_SWITCH_SQL = """
 SELECT active_generation_id::text, (deleted_at IS NOT NULL)
   FROM knowledge_bases
  WHERE id = %s
    FOR UPDATE
 """
 
-_SELECT_GEN_FOR_ACTIVATE_SQL = """
+_SELECT_GEN_FOR_SWITCH_SQL = """
 SELECT kb_id::text, status FROM index_generations WHERE id = %s FOR UPDATE
 """
 
@@ -727,9 +731,16 @@ UPDATE index_generations SET status = 'retired'
  WHERE kb_id = %s AND status = 'active' AND id <> %s
 """
 
+# 目标状态由参数给：激活是 ready→active，回滚是 retired→active。
+# 写死成 'ready' 的话，回滚这条边会被自己挡掉。
 _SET_ACTIVE_SQL = """
 UPDATE index_generations SET status = 'active'
- WHERE id = %s AND status = 'ready'
+ WHERE id = %s AND status = %s
+"""
+
+# 回滚前的空代次守卫。只数行，不拉正文。
+_COUNT_GEN_CHUNKS_SQL = """
+SELECT count(*) FROM indexed_chunks WHERE generation_id = %s
 """
 
 _SET_POINTER_SQL = """
@@ -737,14 +748,41 @@ UPDATE knowledge_bases SET active_generation_id = %s WHERE id = %s
 """
 
 
-def activate_generation(conn, kb_id: str, gen_id: str) -> None:
-    """把某一代切上线：旧 active 退休、目标 ready→active、指针改过去。
+def _switch_to(
+    conn,
+    kb_id: str,
+    gen_id: str,
+    *,
+    from_status: str,
+    action: str,
+    hint: str,
+    require_chunks: bool = False,
+) -> None:
+    """把某一代切上线：旧 active 退休、目标 → active、指针改过去。
+
+    激活与回滚只差两处：目标必须是什么状态（ready / retired），以及要不要
+    重查片段数。其余四步（锁序、退休扫描、rowcount 自证、指针最后改）必须
+    完全一致——两条边各写一份，将来修「孤儿 active」这类问题时就会只修一边。
+
+    参数
+    ----
+    from_status     目标当前必须是什么状态，别的状态一律拒
+    action          "激活" / "回滚"，只用于报错文案，不参与判断
+    hint            报错时的补充说明（两种操作的补救办法不同）
+    require_chunks  True 时先查目标代次还有没有片段
+
+    为什么激活不查片段数、回滚要查
+    ----------------------------
+    激活紧跟在 validate_generation 后面，那一轮已在一把行锁里证明过 count>0，
+    再查一次是把同一个事实验两遍。retired 代次是**很久以前**的结论，中间可能
+    被 delete_document_chunks 删空——那时切过去，整个知识库会静默变成搜不到
+    任何东西，且没有任何报错。两种输入的可信度不同，检查就不能对称。
 
     三步顺序与锁序
     --------------
-    先锁 kb 行、再锁代次行（固定顺序，避免与别的路径交叉成死锁），然后：
+    先锁 kb 行、再锁代次行（固定顺序，避免与另一条切换路径交叉成死锁），然后：
         ① 该 kb 所有 active（除目标）→ retired
-        ② 目标 ready → active，rowcount 必须 1
+        ② 目标 from_status → active，rowcount 必须 1
         ③ knowledge_bases.active_generation_id = 目标，rowcount 必须 1
     三步在同一事务里，任一步抛都整体作废（提交权在调用方，约定 B）。
     指针放最后改：它是"线上读哪一代"的唯一开关，只在前面都成了之后才动。
@@ -753,7 +791,7 @@ def activate_generation(conn, kb_id: str, gen_id: str) -> None:
     ----------------------
     `WITH ... UPDATE ... RETURNING` 能一把改完，但拿不到"是哪一步没成"。三次
     条件 UPDATE 各自的 rowcount 让报错能说清是"旧代次不是 active"还是"目标不是
-    ready"。切换是低频手工操作，两次多余的往返换可读的报错，划算。
+    from_status"。切换是低频手工操作，两次多余的往返换可读的报错，划算。
 
     为什么服务层校验（而不是数据库外键）
     -----------------------------------
@@ -764,22 +802,23 @@ def activate_generation(conn, kb_id: str, gen_id: str) -> None:
     异常
     ----
     LookupError          知识库或代次不存在
-    GenerationStateError 知识库已删除 / 代次不属于该 kb / 代次不是 ready
+    GenerationStateError 知识库已删除 / 代次不属于该 kb / 代次状态不是 from_status
+                         / require_chunks 且目标一片都没有
     """
     _check_uuid(kb_id, "kb_id")
     _check_uuid(gen_id, "generation_id")
 
     with conn.cursor(row_factory=tuple_row) as cur:
-        cur.execute(_SELECT_KB_FOR_ACTIVATE_SQL, (kb_id,))
+        cur.execute(_SELECT_KB_FOR_SWITCH_SQL, (kb_id,))
         kb_row = cur.fetchone()
         if kb_row is None:
             raise LookupError(f"知识库不存在：{kb_id}")
         if kb_row[1]:
             raise GenerationStateError(
-                f"知识库 {kb_id} 已逻辑删除，不再切换索引代次"
+                f"知识库 {kb_id} 已逻辑删除，不再{action}索引代次"
             )
 
-        cur.execute(_SELECT_GEN_FOR_ACTIVATE_SQL, (gen_id,))
+        cur.execute(_SELECT_GEN_FOR_SWITCH_SQL, (gen_id,))
         gen_row = cur.fetchone()
         if gen_row is None:
             raise LookupError(f"代次不存在：{gen_id}")
@@ -790,15 +829,24 @@ def activate_generation(conn, kb_id: str, gen_id: str) -> None:
                 f"代次 {gen_id} 属于知识库 {gen_kb_id}，不能切到 {kb_id} 上。"
                 "表上没有外键（契约 B5），这一层拦不住就是跨库串数据"
             )
-        if gen_status != "ready":
+        if gen_status != from_status:
             raise GenerationStateError(
-                f"代次 {gen_id} 的 status 是 {gen_status!r}，只有 ready 才能激活。"
-                "先跑 validate_generation：没过校验的代次上线，用户会看到漏了文档的答案"
+                f"代次 {gen_id} 的 status 是 {gen_status!r}，"
+                f"只有 {from_status} 才能{action}。{hint}"
             )
+
+        if require_chunks:
+            cur.execute(_COUNT_GEN_CHUNKS_SQL, (gen_id,))
+            if cur.fetchone()[0] == 0:
+                raise GenerationStateError(
+                    f"代次 {gen_id} 一个片段都没有，不能{action}到它。"
+                    "切过去之后整个知识库会静默变成搜不到任何东西——"
+                    "没有任何报错，只是所有提问都答不出"
+                )
 
         cur.execute(_RETIRE_ACTIVE_SQL, (kb_id, gen_id))
 
-        cur.execute(_SET_ACTIVE_SQL, (gen_id,))
+        cur.execute(_SET_ACTIVE_SQL, (gen_id, from_status))
         if cur.rowcount != 1:
             raise RuntimeError(
                 f"代次 {gen_id} 置 active 失败（rowcount={cur.rowcount}）："
@@ -811,6 +859,74 @@ def activate_generation(conn, kb_id: str, gen_id: str) -> None:
                 f"知识库 {kb_id} 的指针更新失败（rowcount={cur.rowcount}）："
                 "上一条语句刚锁过这一行，正常不可能发生"
             )
+
+
+def activate_generation(conn, kb_id: str, gen_id: str) -> None:
+    """把校验过的某一代切上线：ready → active，旧 active → retired。
+
+    只认 ready：这是"必须先过 validate_generation"的物理实现。放宽到 building，
+    没校验过的代次就能上线，用户会看到漏了文档的答案。
+
+    不做空片段检查——validate 刚在同一把行锁里证明过 count>0（见 _switch_to）。
+
+    异常见 _switch_to：LookupError / GenerationStateError。
+    """
+    _switch_to(
+        conn,
+        kb_id,
+        gen_id,
+        from_status="ready",
+        action="激活",
+        hint="先跑 validate_generation：没过校验的代次上线，用户会看到漏了文档的答案",
+    )
+
+
+def rollback_generation(conn, kb_id: str, target_gen_id: str) -> None:
+    """把指针切回一个**曾经上线、被换下来**的代次：retired → active。
+
+    这是五态状态机的最后一条边，也是五条边里唯一"往回走"的。它不是撤销事务：
+    G1 的片段一直在库里躺着，这个函数只改三处——旧 active 退休、目标
+    retired→active、指针改回去。
+
+    对称性
+    ------
+    再回滚一次就切回来：G1 active → 回滚到 G2 → 再回滚到 G1。所以它实质上是
+    "切到一个 retired 代次"，名字只为对齐 09 文档的 T3-15，不代表有方向。
+
+    只认 retired
+    -----------
+    ready 不给过：那等于开一条绕过 activate 语义的路（未激活的代次直接变
+    active）。想让新代次上线，走 activate_generation。
+    failed 更不给过：那一代要么构建中断、要么校验不过，片段已被清空。
+    当前 active 自己也不给过（它的状态是 active，不是 retired）——"重复回滚"
+    因此自然被拒，不需要额外的判断。
+
+    回滚 ≠ 恢复内容
+    --------------
+    切回去读到的是**建 G1 时的片段**（v1 的口径），不是把 v2 的内容倒退回去。
+    G1 建好之后新增的文档在 G1 里没有片段，回滚后它们搜不到——这是
+    document_versions 没有正文列（B4）导致的限制，02 文档 L15 写明。
+
+    AUTH-11 的边界
+    --------------
+    本函数不判权限，也不恢复任何被删除的数据：已删文档的片段由
+    delete_document_chunks 在**所有代次**里删掉，所以回滚不会把它复活。
+    "旧代次读受限文档仍被拒"要靠检索层每次重判，不由这里保证。
+
+    异常见 _switch_to：LookupError / GenerationStateError（含"目标一片都没有"）。
+    """
+    _switch_to(
+        conn,
+        kb_id,
+        target_gen_id,
+        from_status="retired",
+        action="回滚",
+        hint=(
+            "回滚只能切回曾经上线、被换下来的代次（status='retired'）；"
+            "新代次想上线请走 activate_generation"
+        ),
+        require_chunks=True,
+    )
 
 
 # ==============================================================================

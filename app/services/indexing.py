@@ -64,10 +64,12 @@ C. 不判权限。require() 在路由层调。
         切分 + executemany + ON CONFLICT DO NOTHING，返回**实际写入行数**。
         第二次调用返回 0 是幂等命中，不是失败——口径见函数 docstring 第 6 段。
 
-仍为骨架（实现见后续提交；此刻故意留空，避免半成品通过测试）：
-    # 删除清理：按 document_version_id 删，覆盖所有代次（不能只删当前代次）
-    def delete_document_chunks(conn, document_id) -> int: ...
+    delete_document_chunks(conn, document_id) -> int
+        删一份文档在**所有代次、所有版本**里的片段，返回删除行数。
+        不带 generation_id 过滤：带上了就只删当前代次，回滚一次内容全回来。
+        2A 在删除四步的第 ② 步调它，交接件见 docs/Day02/07-删除清理交接单.md。
 
+仍为骨架（实现见后续提交；此刻故意留空，避免半成品通过测试）：
     # 给 2A 的唯一入口：吞掉异常，返回 {version_id, status, chunk_count, error}
     def process_version(conn, *, version_id, parsed_text, filename,
                         generation_id=None) -> dict: ...
@@ -102,12 +104,13 @@ TODO（按 09-成员三-开发计划.md 的顺序，不许跳步）
 [x] T3-09 index_version() 幂等写入 + 切分为空则抛 → 本文件 index_version()
 [x] T3-10 幂等测试（自建数据 + 事务回滚，不复用 conftest 的 doc_a/ver_a）→ tests/test_indexing_db.py
 [ ] T3-17 process_version() 回传结构，异常转 failed + 可读原因
-[ ] T3-18 delete_document_chunks() 供 2A 在删除四步的第 ② 步调用
+[x] T3-18 delete_document_chunks() 供 2A 在删除四步的第 ② 步调用
 [ ] T3-19 PDF / DOCX / HTML（前置：B1 接口能收文件、B2 文件有落点）
 
 本文件 2026-12-01 20:20 建立骨架；2026-12-01 21:45 补上 decide() 与 Decision；
-2026-12-01 22:10 补上 index_version() 与 IndexWriteError。
-其余函数仍为空，调用会 AttributeError——这是刻意的，不允许"函数在但没实现"。
+2026-12-01 22:10 补上 index_version() 与 IndexWriteError；
+2026-12-02 10:10 补上 delete_document_chunks()。
+process_version 仍为空，调用会 AttributeError——这是刻意的，不允许"函数在但没实现"。
 """
 
 from __future__ import annotations
@@ -153,6 +156,7 @@ __all__ = [
     "SUCCESS_PARSE_STATUSES",
     "DEFAULT_CHUNK_CFG",
     "decide",
+    "delete_document_chunks",
     "index_version",
 ]
 
@@ -472,6 +476,57 @@ def index_version(
     # 首次 5 条返回 5、完全重复返回 0、5 条里 2 条冲突返回 3。
     # 所以不需要自己逐行累加，也不需要 returning=True 的 nextset 循环。
     return int(written)
+
+
+# ==============================================================================
+# 删除清理：2A 删除四步的第 ② 步（T3-18）
+# ==============================================================================
+
+# 只按 document_version_id 的来路删，**不带 generation_id 过滤**。
+# 带上它就成了"只删当前代次"：G1 里的片段还留着，回滚一次内容全回来，
+# 那正是 AUTH-10 要防的"删了还能搜到"。
+_DELETE_DOC_CHUNKS_SQL = """
+DELETE FROM indexed_chunks
+ WHERE document_version_id IN (
+       SELECT id FROM document_versions WHERE document_id = %s
+ )
+"""
+
+
+def delete_document_chunks(conn, document_id: str) -> int:
+    """删掉一份文档在**所有代次、所有版本**里的片段，返回删除行数。
+
+    为什么按 document_id 而不是 (document_id, generation_id)
+    ------------------------------------------------------
+    代次是可增殖的（今天 G1/G2，换规则就有 G3）。要求调用方逐代传参，
+    等于每加一代都要改删除代码——漏一次就留下一份"已删但可检索"的片段。
+    从 documents → document_versions → indexed_chunks 一路顺着外键删，
+    新增多少代次都自动覆盖。这也是 09 文档 T3-18 的硬要求。
+
+    为什么文档不存在也返回 0 而不抛
+    ------------------------------
+    删除路径必须可重入：2A 重试、先软删文档后清片段、脚本补跑，都会调第二次。
+    第二次返回 0 是正常结果，不是错误。代价是传错 UUID 也静默返回 0，
+    所以调用方该自己断言"删之前有、删之后为 0"（02 文档 L14）。
+
+    为什么不检查文档是否已软删
+    --------------------------
+    软删（deleted_at 非空）正是要清片段的场景之一，检查反而会把该删的挡掉。
+
+    约定
+    ----
+    不提交、不开事务、不写 documents / document_versions / sources ——
+    只动 indexed_chunks 一张表，提交权归调用方（约定 B）。
+
+    异常
+    ----
+    ValueError  document_id 不是合法 UUID（本地报清楚，不等 PostgreSQL 的模糊错误）
+    """
+    _check_uuid(document_id, "document_id")
+
+    with conn.cursor() as cur:
+        cur.execute(_DELETE_DOC_CHUNKS_SQL, (document_id,))
+        return int(cur.rowcount)
 
 
 # ---------------------------------------------------------------------------
