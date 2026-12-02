@@ -43,9 +43,10 @@ ID = {
     "user_a": "aaaa0000-0000-4000-8000-000000000001",
     "admin_a": "aaaa0000-0000-4000-8000-000000000002",
     "user_b": "bbbb0000-0000-4000-8000-000000000001",
-    # 知识库
+    # 知识库（kb_target 是 AUTH-06 的删除靶子：一次性，删了也不伤共享夹具）
     "kb_a": "22222222-2222-4222-8222-000000000001",
     "kb_b": "22222222-2222-4222-8222-000000000002",
+    "kb_target": "22222222-2222-4222-8222-000000000003",
     # 来源
     "src_a": "33333333-3333-4333-8333-000000000001",
     "src_b": "33333333-3333-4333-8333-000000000002",
@@ -84,9 +85,7 @@ def _dsn() -> str:
         for line in env_path.read_text(encoding="utf-8").splitlines():
             if line.startswith("DATABASE_URL="):
                 return line.split("=", 1)[1].strip()
-    raise RuntimeError(
-        "未找到 DATABASE_URL：请设置环境变量，或确认项目根目录存在 .env"
-    )
+    raise RuntimeError("未找到 DATABASE_URL：请设置环境变量，或确认项目根目录存在 .env")
 
 
 def _sha(text: str) -> str:
@@ -107,9 +106,9 @@ def tokens() -> dict[str, str]:
     令牌由服务端签发，要用户 ID 请直接用 `ID[...]`，不要从令牌反解。
     """
     return {
-        "user_a": f"Bearer {issue_token(ID['user_a'])}",       # 工作区 A 的 contributor
-        "admin_a": f"Bearer {issue_token(ID['admin_a'])}",     # 工作区 A 的 admin
-        "user_b": f"Bearer {issue_token(ID['user_b'])}",       # 工作区 B 的 reader
+        "user_a": f"Bearer {issue_token(ID['user_a'])}",  # 工作区 A 的 contributor
+        "admin_a": f"Bearer {issue_token(ID['admin_a'])}",  # 工作区 A 的 admin
+        "user_b": f"Bearer {issue_token(ID['user_b'])}",  # 工作区 B 的 reader
     }
 
 
@@ -199,18 +198,19 @@ def ids() -> dict[str, str]:
         pos_b='{"char_start": 0, "char_end": 40, "section": "1. 保密要求"}',
     )
 
-    with psycopg.connect(_dsn(), autocommit=True) as conn:
-        with conn.cursor() as cur:
-            # psycopg 3 不允许多条语句放在一次 execute 里，逐条执行
-            for stmt in (s.strip() for s in _SEED_SQL.split(";")):
-                if stmt:
-                    cur.execute(stmt, params)
+    with psycopg.connect(_dsn(), autocommit=True) as conn, conn.cursor() as cur:
+        # psycopg 3 不允许多条语句放在一次 execute 里，逐条执行
+        for stmt in (s.strip() for s in _SEED_SQL.split(";")):
+            if stmt:
+                cur.execute(stmt, params)
 
     return {
         "wa": ID["wa"],
         "wb": ID["wb"],
         "kb_a": ID["kb_a"],
         "kb_b": ID["kb_b"],
+        "kb_target": ID["kb_target"],
+        "admin_a": ID["admin_a"],
         "doc_a": ID["doc_a"],
         "doc_b": ID["doc_b"],
         "doc_deleted": ID["doc_deleted"],

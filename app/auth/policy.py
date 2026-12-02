@@ -17,7 +17,9 @@ from app.auth.identity import Principal
 logger = logging.getLogger(__name__)
 
 
-async def require(principal: Principal, resource_workspace_id: str, action: str) -> None:
+async def require(
+    principal: Principal, resource_workspace_id: str, action: str
+) -> None:
     """校验 principal 能否对目标工作区执行 action。
 
     桩实现：无条件放行，只打一条 WARNING 让人看见。
@@ -28,4 +30,3 @@ async def require(principal: Principal, resource_workspace_id: str, action: str)
         resource_workspace_id,
         action,
     )
-    return

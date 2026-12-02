@@ -1,0 +1,130 @@
+name: CI
+
+# 所有分支的 push 都跑（组员推 feature 分支就能在 GitHub 上看到自己的结果），
+# 加 pull_request 让 PR 也能看到检查结果。
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # ── 1. 静态检查：格式 + lint ─────────────────────────────────────────────
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: 安装依赖（含 ci 组）
+        run: uv sync --frozen --group ci
+
+      - name: ruff format --check
+        run: uv run --group ci ruff format --check .
+
+      - name: ruff check
+        run: uv run --group ci ruff check .
+
+  # ── 2. 测试：真实 PostgreSQL + 迁移幂等性 + 覆盖率 ───────────────────────
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pyknora123
+          POSTGRES_DB: pyknora
+        ports:
+          - 5432:5432
+        # health 命令：容器自己探活，Actions 会把状态同步到 job.services
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pyknora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # CI 里数据库就是 localhost:5432（不是本地开发的 5433）
+      DATABASE_URL: postgresql://postgres:pyknora123@localhost:5432/pyknora
+      AUTH_SECRET: ci-test-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: 安装依赖（运行时，不含 ci 组）
+        run: uv sync --frozen
+
+      - name: 等待 PostgreSQL 就绪
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec ${{ job.services.postgres.id }} pg_isready -U postgres -d pyknora; then
+              echo "PostgreSQL 已就绪（第 ${i} 次探测）"
+              exit 0
+            fi
+            echo "等待中（${i}/30）…"
+            sleep 2
+          done
+          echo "PostgreSQL 30 次探测仍未就绪" >&2
+          exit 1
+
+      - name: 应用迁移（第一遍，按文件名顺序执行全部）
+        run: |
+          for f in migrations/*.sql; do
+            echo "== $f =="
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
+
+      - name: 幂等性验证（第二遍必须同样成功）
+        run: |
+          for f in migrations/*.sql; do
+            echo "== $f =="
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U postgres -d pyknora -v ON_ERROR_STOP=1 < "$f"
+          done
+
+      - name: mypy 摸底（第一版不作门禁）
+        continue-on-error: true
+        run: uv run --group ci mypy app
+
+      - name: 运行测试（含覆盖率）
+        # pipefail：pytest 失败时 tee 不会把退出码吃掉
+        run: |
+          set -o pipefail
+          uv run --group ci pytest -q \
+            --cov=app --cov-report=term --cov-report=xml:coverage.xml \
+            2>&1 | tee pytest-output.txt
+
+      - name: 上传测试结果（失败也上传，便于排查）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.sha }}
+          path: |
+            pytest-output.txt
+            coverage.xml
+          retention-days: 7
+          if-no-files-found: warn
+
+  # ── 3. 密钥扫描：全仓库历史，必须通过（不是 continue-on-error）───────────
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 必须拉全量历史，否则只扫到最新一次提交
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

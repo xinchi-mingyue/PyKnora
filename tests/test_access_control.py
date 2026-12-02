@@ -46,6 +46,7 @@ def require_route(client, template: str) -> None:
 
 # ---------------------------------------------------------------- AUTH-01～03 列出知识库
 
+
 def test_auth01_no_token(client, ids):
     """AUTH-01 未登录获取知识库 → 401，且不泄露任何资源。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases")
@@ -89,6 +90,7 @@ def test_auth03_cross_workspace_list(client, tokens, ids):
 
 # ---------------------------------------------------------------- AUTH-04 跨区查文档
 
+
 def test_auth04_cross_workspace_documents(client, tokens, ids):
     """AUTH-04 A 成员用 B 的 kb_id 查文档 → 拒绝，不出现 B 元数据。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}/documents")
@@ -104,6 +106,7 @@ def test_auth04_cross_workspace_documents(client, tokens, ids):
 
 # ---------------------------------------------------------------- AUTH-05/06 角色越权
 
+
 def test_auth05_reader_cannot_upload(client, tokens, ids):
     """AUTH-05 reader 上传文档 → 拒绝，且未产生新版本。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}/documents")
@@ -116,18 +119,49 @@ def test_auth05_reader_cannot_upload(client, tokens, ids):
     assert r.status_code in DENIED
 
 
+def _disposable_kb(workspace_id: str, kb_id: str) -> str:
+    """保证一个"存在且未删除"的一次性知识库，返回它的 ID 给删除类用例当靶子。
+
+    早期 AUTH-06 直接拿共享夹具的 kb_a 当靶子：鉴权还是放行桩时，
+    删除会真的执行，kb_a 连同它下面的 doc_a 一起被清掉，
+    同一次运行里后面所有用 kb_a / doc_a 的用例全部 404 连坐。
+    换成一次性靶子后，删除真的发生也只毁这一个库，下次运行开头会把它复活。
+    """
+    import psycopg
+
+    from tests.conftest import _dsn
+
+    with psycopg.connect(_dsn(), autocommit=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO knowledge_bases (id, workspace_id, name, description)
+            VALUES (%s::uuid, %s::uuid, 'AUTH-06 删除靶子（一次性）', '删坏了也无妨')
+            ON CONFLICT (id) DO NOTHING
+            """,
+            (kb_id, workspace_id),
+        )
+        # 上一次运行可能已把它逻辑删除，复活成"未删除"状态
+        conn.execute(
+            "UPDATE knowledge_bases SET deleted_at = NULL WHERE id = %s::uuid",
+            (kb_id,),
+        )
+    return kb_id
+
+
 def test_auth06_contributor_cannot_delete_kb(client, tokens, ids):
     """AUTH-06 contributor 删除知识库 → 拒绝（403），资源未删除。"""
     require_route(client, "/workspaces/{wid}/knowledge-bases/{kid}")
 
+    target = _disposable_kb(ids["wa"], ids["kb_target"])
     r = client.delete(
-        f"/workspaces/{ids['wa']}/knowledge-bases/{ids['kb_a']}",
+        f"/workspaces/{ids['wa']}/knowledge-bases/{target}",
         headers={"Authorization": tokens["user_a"]},  # contributor，不是 admin
     )
     assert r.status_code == 403
 
 
 # ---------------------------------------------------------------- AUTH-07 跨区检索
+
 
 def test_auth07_cross_workspace_search(client, tokens, ids):
     """AUTH-07 A 成员检索 B 的片段 → 无命中或拒绝，响应不含正文。"""
@@ -145,6 +179,7 @@ def test_auth07_cross_workspace_search(client, tokens, ids):
 
 
 # ---------------------------------------------------------------- AUTH-08/09/10 引用
+
 
 def test_auth08_cross_workspace_citation(client, tokens, ids):
     """AUTH-08 A 成员打开 B 的引用链接 → 拒绝，不能读原文。"""
@@ -225,6 +260,7 @@ def test_auth11_retired_generation_citation(client, tokens, ids):
 
 
 # ---------------------------------------------------------------- AUTH-12 伪造角色
+
 
 def test_auth12_forged_role_in_body(client, tokens, ids):
     """AUTH-12 通过请求体伪造 role=admin → 拒绝，服务端不信任客户端角色。"""
