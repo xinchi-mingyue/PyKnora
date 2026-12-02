@@ -24,7 +24,7 @@ import pytest
 from fastapi import HTTPException
 from starlette.routing import Match
 
-from app.auth.identity import Principal, get_principal, issue_token
+from app.auth.identity import get_principal, issue_token
 from app.main import app
 from tests.conftest import ID
 
@@ -80,9 +80,7 @@ def test_token_works_without_bearer_prefix():
 
 def test_token_tolerates_repeated_bearer_prefix():
     """夹具返回的是完整头值，讲义示例又习惯再套一层 `Bearer`，两种都得能用。"""
-    principal = asyncio.run(
-        get_principal(f"Bearer Bearer {issue_token(ID['user_a'])}")
-    )
+    principal = asyncio.run(get_principal(f"Bearer Bearer {issue_token(ID['user_a'])}"))
 
     assert principal.user_id == ID["user_a"]
 

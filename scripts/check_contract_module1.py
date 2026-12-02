@@ -64,7 +64,9 @@ def check_action_vocabulary() -> None:
         if missing:
             fail(f"动作词表缺少契约要求的：{sorted(missing)}")
     if policy.READ_ACTIONS & policy.WRITE_ACTIONS:
-        fail(f"同一个动作既是读又是写：{sorted(policy.READ_ACTIONS & policy.WRITE_ACTIONS)}")
+        fail(
+            f"同一个动作既是读又是写：{sorted(policy.READ_ACTIONS & policy.WRITE_ACTIONS)}"
+        )
 
 
 def check_require_signature() -> None:
@@ -134,7 +136,10 @@ def check_actions_used_in_code() -> None:
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
-            if not isinstance(func, ast.Name) or func.id not in {"require", "require_in"}:
+            if not isinstance(func, ast.Name) or func.id not in {
+                "require",
+                "require_in",
+            }:
                 continue
             # require(principal, ws, action) → 第 3 个参数
             # require_in(conn, principal, ws, action) → 第 4 个参数
@@ -153,7 +158,8 @@ def check_actions_used_in_code() -> None:
             )
     if found:
         notes.append(
-            "扫描到的 action 使用：" + "，".join(f"{a}({len(p)}处)" for a, p in sorted(found.items()))
+            "扫描到的 action 使用："
+            + "，".join(f"{a}({len(p)}处)" for a, p in sorted(found.items()))
         )
 
 

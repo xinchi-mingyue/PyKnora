@@ -69,7 +69,9 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
             "index:activate",
         }
     ),
-    "contributor": frozenset({"kb:read", "kb:write", "document:read", "document:write"}),
+    "contributor": frozenset(
+        {"kb:read", "kb:write", "document:read", "document:write"}
+    ),
     "reader": frozenset({"kb:read", "document:read"}),
 }
 

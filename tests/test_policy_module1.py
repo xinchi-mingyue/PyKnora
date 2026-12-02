@@ -62,7 +62,9 @@ def temp_workspace():
         yield workspace_id
     finally:
         with psycopg.connect(_dsn(), autocommit=True) as conn:
-            conn.execute("DELETE FROM memberships WHERE workspace_id = %s", (workspace_id,))
+            conn.execute(
+                "DELETE FROM memberships WHERE workspace_id = %s", (workspace_id,)
+            )
             conn.execute("DELETE FROM workspaces WHERE id = %s", (workspace_id,))
 
 
@@ -157,7 +159,7 @@ def test_reader_can_read(ids):
 
 def test_non_member_read_returns_404(ids):
     """非成员**读** → 404（与"资源不存在"同码，防存在性探测）。"""
-    principal = Principal(user_id=ID["user_a"])       # A 的成员，不是 B 的
+    principal = Principal(user_id=ID["user_a"])  # A 的成员，不是 B 的
     assert _status(principal, ids["wb"], "kb:read") == 404
     assert _status(principal, ids["wb"], "document:read") == 404
 
