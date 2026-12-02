@@ -30,4 +30,3 @@ async def require(
         resource_workspace_id,
         action,
     )
-    return

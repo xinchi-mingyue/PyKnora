@@ -197,12 +197,11 @@ def ids() -> dict[str, str]:
         pos_b='{"char_start": 0, "char_end": 40, "section": "1. 保密要求"}',
     )
 
-    with psycopg.connect(_dsn(), autocommit=True) as conn:
-        with conn.cursor() as cur:
-            # psycopg 3 不允许多条语句放在一次 execute 里，逐条执行
-            for stmt in (s.strip() for s in _SEED_SQL.split(";")):
-                if stmt:
-                    cur.execute(stmt, params)
+    with psycopg.connect(_dsn(), autocommit=True) as conn, conn.cursor() as cur:
+        # psycopg 3 不允许多条语句放在一次 execute 里，逐条执行
+        for stmt in (s.strip() for s in _SEED_SQL.split(";")):
+            if stmt:
+                cur.execute(stmt, params)
 
     return {
         "wa": ID["wa"],

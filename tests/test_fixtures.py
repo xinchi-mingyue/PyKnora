@@ -35,25 +35,24 @@ def test_seed_data_is_queryable(ids):
 
     from tests.conftest import _dsn
 
-    with psycopg.connect(_dsn()) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT content FROM indexed_chunks WHERE id = %s",
-                (ids["citation_b"],),
-            )
-            row = cur.fetchone()
-            assert row is not None, "工作区 B 的片段没有写入"
-            assert SECRET_MARKER in row[0]
+    with psycopg.connect(_dsn()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT content FROM indexed_chunks WHERE id = %s",
+            (ids["citation_b"],),
+        )
+        row = cur.fetchone()
+        assert row is not None, "工作区 B 的片段没有写入"
+        assert SECRET_MARKER in row[0]
 
-            cur.execute(
-                "SELECT deleted_at FROM documents WHERE id = %s",
-                (ids["doc_deleted"],),
-            )
-            row = cur.fetchone()
-            assert row is not None and row[0] is not None, "已删除文档缺少 deleted_at"
+        cur.execute(
+            "SELECT deleted_at FROM documents WHERE id = %s",
+            (ids["doc_deleted"],),
+        )
+        row = cur.fetchone()
+        assert row is not None and row[0] is not None, "已删除文档缺少 deleted_at"
 
-            cur.execute(
-                "SELECT role FROM memberships WHERE user_id = %s AND workspace_id = %s",
-                (ID["admin_a"], ids["wa"]),
-            )
-            assert cur.fetchone()[0] == "admin"
+        cur.execute(
+            "SELECT role FROM memberships WHERE user_id = %s AND workspace_id = %s",
+            (ID["admin_a"], ids["wa"]),
+        )
+        assert cur.fetchone()[0] == "admin"
