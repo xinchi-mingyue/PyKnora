@@ -4,7 +4,7 @@
 这个文件是谁的
 ================================================================================
 负责人：成员三（2B 文档处理与索引）
-任务：M3-02 切分与位置记录（Day1 T11；今天只做 TXT / MD 链路）
+任务：M3-02 切分与位置记录（Day1 T11；TXT / MD 与三格式共用同一套切分）
 依据：docs/Day02/00-波次0契约对齐.md 议题三（位置 = 字符区间 + 章节标题）
 定稿：12-成员三-Day02操作步骤.md S7；11-...任务清单与完成度.md M3-02
 
@@ -107,8 +107,12 @@ class ChunkingError(ValueError):
 class Chunk:
     """一个检索单元。
 
-    char_start / char_end 是相对「原始解码文本」的左闭右开区间，
+    char_start / char_end 是相对「传进来的这份文本」的左闭右开区间，
     恒满足 text[char_start:char_end] == content。
+
+    对 TXT / MD，"这份文本"就是原文件内容，偏移可以直接回原文件截取。
+    对 PDF / DOCX / HTML，文本是从字节提取出来的，与原文件没有线性对应关系，
+    此时 source_kind="extracted"，并用 page / para / block 补一个可读位置。
     """
 
     chunk_no: int
@@ -116,15 +120,30 @@ class Chunk:
     char_start: int
     char_end: int
     section: str | None
+    source_kind: str | None = None
+    page: int | None = None
+    para: int | None = None
+    block: int | None = None
 
     @property
     def source_position(self) -> dict:
-        """契约约定写入 indexed_chunks.source_position 的形态。"""
-        return {
+        """契约约定写入 indexed_chunks.source_position 的形态。
+
+        TXT / MD 保持原样三个键 —— 新增格式才加键，老数据的形态一个字没变。
+        加键是向后兼容的：消费方只读 char_start / char_end / section 时不受影响。
+        """
+        position: dict = {
             "char_start": self.char_start,
             "char_end": self.char_end,
             "section": self.section,
         }
+        if self.source_kind is not None:
+            position["source_kind"] = self.source_kind
+        for key in ("page", "para", "block"):
+            value = getattr(self, key)
+            if value is not None:
+                position[key] = value
+        return position
 
 
 def split(
@@ -134,6 +153,8 @@ def split(
     max_chars: int = DEFAULT_MAX_CHARS,
     overlap: int = DEFAULT_OVERLAP,
     min_chars: int = DEFAULT_MIN_CHARS,
+    position_kind: str | None = None,
+    page_starts: tuple[int, ...] = (),
 ) -> list[Chunk]:
     """把 Block 列表切成 Chunk 列表。
 
@@ -143,6 +164,10 @@ def split(
         max_chars: 单片长度上限；尾片并入后允许略超
         overlap:   相邻片目标重叠字数；实际重叠在 0～overlap 之间
         min_chars: 尾片合并阈值（按非空白字符计）
+        position_kind: 文本的来源格式（extract.Locator.kind）。不给或给 "text"
+                  时保持老形态（三个键），给 pdf/docx/html 时补 source_kind
+                  与 page / para / block —— 这三种的偏移回不到原文件。
+        page_starts: 仅 PDF 用，每页在全文中的起始偏移
 
     异常
         ChunkingError: 参数越界，或 block 区间越出 text
@@ -159,15 +184,75 @@ def split(
         spans.extend(_section_spans(text, group, max_chars, overlap, min_chars))
 
     return [
-        Chunk(
-            chunk_no=no,
-            content=text[start:end],
-            char_start=start,
-            char_end=end,
-            section=section,
-        )
+        _build_chunk(no, start, end, section, blocks, position_kind, page_starts, text)
         for no, (start, end, section) in enumerate(spans, start=1)
     ]
+
+
+def _build_chunk(
+    no: int,
+    start: int,
+    end: int,
+    section: str | None,
+    blocks: list[Block],
+    position_kind: str | None,
+    page_starts: tuple[int, ...],
+    text: str,
+) -> Chunk:
+    """按来源格式决定要不要带位置附加字段。
+
+    只有 PDF / DOCX / HTML 需要 —— TXT / MD 的偏移本来就能回原文件截取，
+    多写一个 source_kind 反而让老数据与新数据出现两种形态。
+    """
+    extra: dict = {}
+    if position_kind and position_kind != "text":
+        extra["source_kind"] = "extracted"
+        block_no = _block_no_at(blocks, start)
+        if position_kind == "pdf":
+            page = _page_at(page_starts, start)
+            if page is not None:
+                extra["page"] = page
+        elif position_kind == "docx":
+            extra["para"] = block_no
+        elif position_kind == "html":
+            extra["block"] = block_no
+
+    return Chunk(
+        chunk_no=no,
+        content=text[start:end],
+        char_start=start,
+        char_end=end,
+        section=section,
+        **extra,
+    )
+
+
+def _block_no_at(blocks: list[Block], offset: int) -> int:
+    """offset 落在第几个 Block（1 起）。
+
+    片首可能落在上一片的重叠区里，取"最后一个起点不超过 offset 的块" ——
+    这样 para / block 表示的是"这段内容主要来自哪一段"，而不是"从哪一段开始"。
+    """
+    found = 1
+    for i, b in enumerate(blocks, start=1):
+        if b.char_start <= offset:
+            found = i
+        else:
+            break
+    return found
+
+
+def _page_at(page_starts: tuple[int, ...], offset: int) -> int | None:
+    """offset 落在第几页（1 起）。非 PDF（无 page_starts）返回 None。"""
+    if not page_starts:
+        return None
+    page = 1
+    for i, start in enumerate(page_starts, start=1):
+        if offset >= start:
+            page = i
+        else:
+            break
+    return page
 
 
 # ---------------------------------------------------------------------------

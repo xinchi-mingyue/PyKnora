@@ -64,13 +64,17 @@ C. 不判权限。require() 在路由层调。
         切分 + executemany + ON CONFLICT DO NOTHING，返回**实际写入行数**。
         第二次调用返回 0 是幂等命中，不是失败——口径见函数 docstring 第 6 段。
 
-仍为骨架（实现见后续提交；此刻故意留空，避免半成品通过测试）：
-    # 删除清理：按 document_version_id 删，覆盖所有代次（不能只删当前代次）
-    def delete_document_chunks(conn, document_id) -> int: ...
+    delete_document_chunks(conn, document_id) -> int
+        删一份文档在**所有代次、所有版本**里的片段，返回删除行数。
+        不带 generation_id 过滤：带上了就只删当前代次，回滚一次内容全回来。
+        2A 在删除四步的第 ② 步调它，交接件见 docs/Day02/08-2B交接单.md。
 
+空壳（签名已定，调用即抛 NotImplementedError，见函数与 TODO T3-17）：
     # 给 2A 的唯一入口：吞掉异常，返回 {version_id, status, chunk_count, error}
     def process_version(conn, *, version_id, parsed_text, filename,
-                        generation_id=None) -> dict: ...
+                        generation_id=None) -> dict
+    存在意义是让 2A 今天就能照签名写调用点；它不返回任何假结果，缺上游时
+    必然失败并说清缺什么。失败原因文案见同文件 FAILURE_REASONS，落库归 2A。
 
 ================================================================================
 配套的纯函数（归属本文件还是拆成独立模块，等阶段 1 开工时定）
@@ -102,12 +106,15 @@ TODO（按 09-成员三-开发计划.md 的顺序，不许跳步）
 [x] T3-09 index_version() 幂等写入 + 切分为空则抛 → 本文件 index_version()
 [x] T3-10 幂等测试（自建数据 + 事务回滚，不复用 conftest 的 doc_a/ver_a）→ tests/test_indexing_db.py
 [ ] T3-17 process_version() 回传结构，异常转 failed + 可读原因
-[ ] T3-18 delete_document_chunks() 供 2A 在删除四步的第 ② 步调用
+[x] T3-18 delete_document_chunks() 供 2A 在删除四步的第 ② 步调用
 [ ] T3-19 PDF / DOCX / HTML（前置：B1 接口能收文件、B2 文件有落点）
 
 本文件 2026-12-01 20:20 建立骨架；2026-12-01 21:45 补上 decide() 与 Decision；
-2026-12-01 22:10 补上 index_version() 与 IndexWriteError。
-其余函数仍为空，调用会 AttributeError——这是刻意的，不允许"函数在但没实现"。
+2026-12-01 22:10 补上 index_version() 与 IndexWriteError；
+2026-12-02 10:10 补上 delete_document_chunks()；
+2026-12-02 17:50 补上 process_version() 签名空壳与 FAILURE_REASONS 文案字典。
+process_version 调用抛 NotImplementedError——这是刻意的，不允许"函数在但返回假值"，
+更不允许"函数在但悄悄写 parse_status"。
 """
 
 from __future__ import annotations
@@ -153,6 +160,7 @@ __all__ = [
     "IndexWriteError",
     "Status",
     "decide",
+    "delete_document_chunks",
     "index_version",
 ]
 
@@ -471,6 +479,137 @@ def index_version(
     # 首次 5 条返回 5、完全重复返回 0、5 条里 2 条冲突返回 3。
     # 所以不需要自己逐行累加，也不需要 returning=True 的 nextset 循环。
     return int(written)
+
+
+# ==============================================================================
+# 删除清理：2A 删除四步的第 ② 步（T3-18）
+# ==============================================================================
+
+# 只按 document_version_id 的来路删，**不带 generation_id 过滤**。
+# 带上它就成了"只删当前代次"：G1 里的片段还留着，回滚一次内容全回来，
+# 那正是 AUTH-10 要防的"删了还能搜到"。
+_DELETE_DOC_CHUNKS_SQL = """
+DELETE FROM indexed_chunks
+ WHERE document_version_id IN (
+       SELECT id FROM document_versions WHERE document_id = %s
+ )
+"""
+
+
+def delete_document_chunks(conn, document_id: str) -> int:
+    """删掉一份文档在**所有代次、所有版本**里的片段，返回删除行数。
+
+    为什么按 document_id 而不是 (document_id, generation_id)
+    ------------------------------------------------------
+    代次是可增殖的（今天 G1/G2，换规则就有 G3）。要求调用方逐代传参，
+    等于每加一代都要改删除代码——漏一次就留下一份"已删但可检索"的片段。
+    从 documents → document_versions → indexed_chunks 一路顺着外键删，
+    新增多少代次都自动覆盖。这也是 09 文档 T3-18 的硬要求。
+
+    为什么文档不存在也返回 0 而不抛
+    ------------------------------
+    删除路径必须可重入：2A 重试、先软删文档后清片段、脚本补跑，都会调第二次。
+    第二次返回 0 是正常结果，不是错误。代价是传错 UUID 也静默返回 0，
+    所以调用方该自己断言"删之前有、删之后为 0"（02 文档 L14）。
+
+    为什么不检查文档是否已软删
+    --------------------------
+    软删（deleted_at 非空）正是要清片段的场景之一，检查反而会把该删的挡掉。
+
+    约定
+    ----
+    不提交、不开事务、不写 documents / document_versions / sources ——
+    只动 indexed_chunks 一张表，提交权归调用方（约定 B）。
+
+    异常
+    ----
+    ValueError  document_id 不是合法 UUID（本地报清楚，不等 PostgreSQL 的模糊错误）
+    """
+    _check_uuid(document_id, "document_id")
+
+    with conn.cursor() as cur:
+        cur.execute(_DELETE_DOC_CHUNKS_SQL, (document_id,))
+        return int(cur.rowcount)
+
+
+# 交接① 的回传状态 → 可读原因。**只是文案字典**：本模块不把它写进
+# document_versions.parse_status（契约 B1 第 3 条，落库动作归 2A）。
+# 单独定成常量而不是散在分支里，是为了让 2A 能直接 import 去渲染页面提示，
+# 也为了测试能逐条断言"每个状态都有话可说"。
+FAILURE_REASONS = {
+    "unsupported_format": "文件格式暂不支持（当前支持 TXT / Markdown / PDF / DOCX / HTML）",
+    "empty_content": "文档没有可索引的正文内容（PDF 可能是扫描件，需要 OCR）",
+    "corrupted_file": "文件解析失败，内容可能已损坏或编码异常",
+    "encrypted_file": "文件已加密，请先解除密码再导入",
+    "indexing_failed": "内容切分或写入索引时失败，请重试",
+}
+
+
+def process_version(
+    conn,
+    *,
+    version_id: str,
+    parsed_text: str,
+    filename: str,
+    generation_id: str | None = None,
+) -> dict:
+    """给 2A 的唯一入口：吞掉可预期异常，回传 {version_id, status, chunk_count, error}。
+
+    ================================================================
+    当前状态：契约已定，上游未就位，本函数**故意抛 NotImplementedError**
+    ================================================================
+    缺的是别人手里的东西：2A 还没有 POST /documents 给我真实 version_id 与正文
+    （契约 B1 交接①）。签名先钉死，是为了让 2A 今天就照着它写调用点。
+
+    为什么抛异常，而不是返回一个像样的空结果
+        2A 拿到返回值会照着写 parse_status。若这里返回
+        {"status": "succeeded", "chunk_count": 0}，库里就出现"状态成功、
+        片段零条"的文档：下载原文正常、列表正常，唯独搜不到，而且没有任何
+        日志指向这里。函数不存在至少是 AttributeError 当场炸；返回假值会
+        安静地烂在库里，等验收时才被发现。
+        所以空壳的唯一正确形态是"能调用、必然失败、失败原因说清缺什么"。
+
+    为什么不用其它异常类型
+        NotImplementedError 的语义就是"这个口子还没接上"，不属于参数错误，
+        也不属于业务失败；2A 联调时看到它就不会去翻自己的请求体。
+
+    ================================================================
+    接上之后这里做什么（顺序即设计，不许调换）
+    ================================================================
+        1. parse_text(parsed_text, filename) → list[Block]
+           先解析。反过来先找代次的话，格式不支持时会误报成"没有可用索引"，
+           把 2A 引到错误的排查方向。
+        2. 确定 generation_id：显式给了就用，没给才查该文档所在 kb 的
+           active_generation_id；查不到 → indexing_failed。
+        3. index_version(conn, ...) → 实际写入片数（第二次调用返回 0 是幂等命中）
+        4. 返回 {"version_id": version_id, "status": "succeeded",
+                 "chunk_count": n, "error": None}
+
+    异常映射（在本函数内消化，不把堆栈丢给 2A）
+        UnsupportedFormat              → status=failed, error="unsupported_format"
+        EmptyDocument                  → status=failed, error="empty_content"
+        其余 ParseError                → status=failed, error="corrupted_file"
+        ChunkingError / IndexWriteError → status=failed, error="indexing_failed"
+        psycopg.Error                  → **继续上抛**：数据库不通不是"文档处理失败"，
+                                         要让 2A 的事务整体回滚并报 5xx，
+                                         不能伪装成一条 failed 记录。
+        KeyboardInterrupt / SystemExit / MemoryError → 一律上抛。
+
+    不做的事（每条都对应一条契约）
+        - 不 commit：提交权归 2A 的事务（硬约定 B）。
+        - 不写 document_versions.parse_status：契约 B1 第 3 条，2B 只回传，
+          2A 落库。两个写入方会互相覆盖，文档会永远停在 pending。
+        - 不插 documents / sources：这两个 ID 由 2A 生成（硬约定 1）。
+        - 失败时不自己写任何行：failed 也是一种状态，落库同样归 2A。
+    """
+    raise NotImplementedError(
+        "process_version 的上游还没接上：需要 2A 的 POST /documents 提供真实 "
+        "version_id 与正文（契约 B1 交接①）。在此之前调用必然失败——这是刻意的，"
+        '不返回假结果，避免在 document_versions 里留下"状态成功、片段为零"的脏数据。'
+        f" 收到入参：version_id={version_id!r}, filename={filename!r}, "
+        f"generation_id={generation_id!r}, "
+        f"parsed_text={len(parsed_text) if isinstance(parsed_text, str) else '（非字符串）'}。"
+    )
 
 
 # ---------------------------------------------------------------------------

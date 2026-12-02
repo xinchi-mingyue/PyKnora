@@ -19,12 +19,11 @@
 
 from __future__ import annotations
 
+import itertools
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import itertools
 
 from app.services.chunking import split
 from app.services.parsing import parse_text

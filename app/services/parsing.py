@@ -4,7 +4,7 @@
 这个文件是谁的
 ================================================================================
 负责人：成员三（2B 文档处理与索引）
-任务：M3-01 解析（Day1 T10 的前半；今天只做 TXT / MD）
+任务：M3-01 解析（Day1 T10 的前半；今天支持 TXT / MD，另三格式由 extract.py 先提取）
 依据：docs/Day02/00-波次0契约对齐.md 议题三（位置 = 字符区间 + 章节标题）
 定稿：12-成员三-Day02操作步骤.md S5～S6、11-...任务清单与完成度.md M3-01
 
@@ -39,10 +39,12 @@
 ================================================================================
 今天不做的（写进已知限制，不假装支持）
 ================================================================================
-- PDF / DOCX / HTML：抛 UnsupportedFormat，明确告只支持 TXT / MD
+- PDF / DOCX / HTML：本层不碰字节，由 app/services/extract.py 先提取成文本再进来。
+  所以本层收不到"文件"，只收"已经解好的字符串"。.doc / .rtf / .odt / .xlsx 仍拒绝
 - 围栏代码块（三个反引号）：不识别，块内以 # 开头的行会被误判为标题
 - 表格结构（| 开头）：当普通段落，不解析行列
-- 编码探测：入参是已解码的 str，GBK / UTF-8 的区分由调用方负责
+- 位置只相对"传进来的这份文本"：PDF/DOCX 提取后的文本与原文件字节没有线性
+  关系，能否按原文件截取由 extract.Locator.kind 说明，本层不做判断
 
 ================================================================================
 完成判据（能跑出结果才算完成）
@@ -52,7 +54,7 @@
 □ 同一句出现三处时，三处 char_start 互异且各自切回自己的原文
 □ CRLF 文本：单行段落 text 不含 \\r；多行段落内部保留（恒等优先）
 □ BOM 开头：首块 char_start == 1（BOM 不算正文），且切片仍能对上
-□ 空文本 / 纯空白 → EmptyDocument；.pdf → UnsupportedFormat
+□ 空文本 / 纯空白 → EmptyDocument；.doc → UnsupportedFormat（.pdf/.docx/.html 已放行）
 """
 
 from __future__ import annotations
@@ -75,8 +77,10 @@ _BOM = "\ufeff"
 # 绝对位置由游标给出，正则给出的只是行内匹配结果 —— 这两件事不能混。
 _HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(\S.*)$")
 
-# 明确不支持的二进制/标记格式，命中就报错，不假装能解析成文本
-_UNSUPPORTED = {".pdf", ".docx", ".doc", ".html", ".htm", ".rtf", ".odt", ".xlsx"}
+# 明确不支持的格式，命中就报错，不假装能解析成文本。
+# PDF / DOCX / HTML 已由 app/services/extract.py 先提取成文本，到这里时
+# 入参本来就是字符串，所以放行；.doc 是老二进制格式，提取层也读不了。
+_UNSUPPORTED = {".doc", ".rtf", ".odt", ".xlsx"}
 
 
 class ParseError(ValueError):
@@ -92,7 +96,10 @@ class EmptyDocument(ParseError):
 
 
 class UnsupportedFormat(ParseError):
-    """今天不支持的格式（PDF / DOCX / HTML 等）。"""
+    """不支持的格式（.doc / .rtf / .odt / .xlsx）。
+
+    PDF / DOCX / HTML 已支持，走 extract.py 提取；这三类不再抛本异常。
+    """
 
 
 @dataclass(frozen=True)
@@ -119,7 +126,7 @@ def parse_text(text: str, filename: str = "") -> list[Block]:
         filename: 用于判断格式；无扩展名按 TXT 处理
 
     异常
-        UnsupportedFormat: 命中 PDF / DOCX / HTML 等
+        UnsupportedFormat: 命中 .doc / .rtf / .odt / .xlsx
         EmptyDocument: 切完一个块都没有
     """
     _reject_unsupported(filename)
@@ -135,8 +142,13 @@ def parse_text(text: str, filename: str = "") -> list[Block]:
 
 def _reject_unsupported(filename: str) -> None:
     suffix = Path(filename).suffix.lower() if filename else ""
-    if suffix in _UNSUPPORTED:
-        raise UnsupportedFormat(f"暂不支持解析 {suffix} 文件，今天只支持 TXT / MD")
+    if suffix not in _UNSUPPORTED:
+        return
+    if suffix == ".doc":
+        raise UnsupportedFormat(
+            "暂不支持 .doc（Word 97-2003 二进制格式），请另存为 .docx 再导入"
+        )
+    raise UnsupportedFormat(f"暂不支持解析 {suffix} 文件")
 
 
 def _scan(text: str) -> list[Block]:

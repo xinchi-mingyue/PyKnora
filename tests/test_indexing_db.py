@@ -584,8 +584,12 @@ def test_whitespace_only_text_raises(conn):
 
 
 def test_unsupported_format_raises(conn):
-    """PDF 今天不支持，必须在解析层就抛，不能写出一堆乱码片段。"""
-    gen, ver = _setup(conn, "pdf")
+    """不支持的格式必须在解析层就抛，不能写出一堆乱码片段。
+
+    PDF / DOCX / HTML 现已支持（走 extract.py），这里改用 .doc —— 它是
+    Word 97-2003 二进制，提取层也读不了，属于真正的不支持。
+    """
+    gen, ver = _setup(conn, "doc")
 
     with pytest.raises(UnsupportedFormat):
         index_version(
@@ -593,7 +597,7 @@ def test_unsupported_format_raises(conn):
             generation_id=gen,
             document_version_id=ver,
             parsed_text=DOC_TEXT,
-            filename="policy.pdf",
+            filename="policy.doc",
             cfg=DEFAULT_CHUNK_CFG,
         )
 
