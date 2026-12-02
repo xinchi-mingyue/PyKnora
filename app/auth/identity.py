@@ -18,11 +18,16 @@ import os
 import time
 from dataclasses import dataclass
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import app.config  # noqa: F401  # 导入即加载 .env，把 AUTH_SECRET 补进 os.environ
 
 logger = logging.getLogger(__name__)
+
+# Swagger/OpenAPI 的标准 Bearer 方案：/docs 右上角会出现 Authorize 按钮。
+# auto_error=False：缺头时不抛 403，交给下面的统一逻辑返回 401。
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 _DEV_DEFAULT_SECRET = "pyknora-dev-secret-CHANGE-ME"
 _SECRET: str | None = None
@@ -74,21 +79,27 @@ def issue_token(user_id: str, ttl_seconds: int = 3600) -> str:
     return f"{payload}.{_sign(payload, _get_secret())}"
 
 
-async def get_principal(authorization: str = Header("")) -> Principal:
+async def get_principal(
+    authorization: str = Header(""),
+    bearer: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+) -> Principal:
     """从 ``Authorization: Bearer <token>`` 解析出 Principal。
 
-    验签和验有效期都通过才返回；缺失、格式错误、签名不对、已过期一律 401（不返回 422）。
+    两种入口取同一个头值：
+      - `/docs` 右上角的 **Authorize** 按钮（HTTPBearer 方案，Swagger 自动加头）；
+      - 普通请求的 ``authorization`` header。
+    后者保留是为了兼容现有测试与直接调用；两者都没带时返回 401。
 
-    为什么是 `str = Header("")` 而不是 `str | None = Header(None)`：
-    后者生成的 OpenAPI 是 `anyOf: [string, null]`，Swagger UI 不会把这种可空 header
-    真正发出去——页面上填了令牌也仍然 401。改成普通字符串、缺省空串后，
-    `/docs` 的 Try it out 能正常携带该头；空串仍按"缺少 Authorization 头"处理。
+    验签和验有效期都通过才返回；缺失、格式错误、签名不对、已过期一律 401（不返回 422）。
 
     ``Bearer`` 前缀**可有可无、也可重复**：
       - 夹具 ``tokens`` 返回的是完整头值 ``"Bearer <token>"``；
       - 讲义 §8.3 的示例又习惯再套一层 ``f"Bearer {tokens['user_a']}"``。
     两种写法都要能用，所以这里循环剥离前缀；令牌本身仍要过签名校验，不降低安全性。
     """
+    if isinstance(bearer, HTTPAuthorizationCredentials):
+        authorization = f"{bearer.scheme} {bearer.credentials}"
+
     if not authorization or not authorization.strip():
         raise _unauthorized("缺少 Authorization 头")
 
