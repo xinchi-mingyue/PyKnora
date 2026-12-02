@@ -228,7 +228,6 @@ def ids() -> dict[str, str]:
         "kb_a": ID["kb_a"],
         "kb_b": ID["kb_b"],
         "kb_target": ID["kb_target"],
-        "admin_a": ID["admin_a"],
         "doc_a": ID["doc_a"],
         "doc_b": ID["doc_b"],
         "doc_deleted": ID["doc_deleted"],
