@@ -213,9 +213,18 @@ def test_whitespace_only_raises() -> None:
 
 
 def test_unsupported_format_raises() -> None:
+    # .doc 是 Word 97-2003 二进制，extract.py 也读不了，仍然拒绝
     with pytest.raises(UnsupportedFormat) as err:
-        parse_text("whatever", "a.pdf")
-    assert ".pdf" in str(err.value)
+        parse_text("whatever", "a.doc")
+    assert ".doc" in str(err.value)
+    assert "docx" in str(err.value)  # 要告诉用户怎么办，不能只说"不支持"
+
+
+def test_pdf_docx_html_are_accepted_after_extraction() -> None:
+    # 这三格式已由 extract.py 提取成文本，parse_text 收到的是字符串，不该再拒绝。
+    # 保留这条与上一条成对照：拒绝的只有真正不支持的格式。
+    for name in ("a.pdf", "a.docx", "a.html", "a.htm"):
+        assert parse_text("# 标题\n正文", name), name
 
 
 def test_bytes_input_is_rejected() -> None:

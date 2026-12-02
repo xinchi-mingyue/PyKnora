@@ -99,4 +99,7 @@ class IndexedChunk:
     document_version_id: str
     chunk_no: int
     content: str
-    source_position: str  # JSON 字符串：{"char_start":..,"char_end":..,"section":".."}
+    # JSON 字符串。TXT/MD：{"char_start","char_end","section"}；
+    # PDF/DOCX/HTML 另带 "source_kind":"extracted" 与 "page"/"para"/"block"，
+    # 因为这三格式的偏移回不到原文件（提取后的文本与字节无线性关系）。
+    source_position: str
