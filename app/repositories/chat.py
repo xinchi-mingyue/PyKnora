@@ -151,6 +151,27 @@ def get_citations(conn: Connection, message_id: str) -> list[dict]:
         return cur.fetchall()
 
 
+def get_latest_citation_by_chunk(conn: Connection, chunk_id: str) -> dict | None:
+    """按 chunk 查最近一条落库引用（读取端点做 quote_hash 复核用）。
+
+    同一片段可能被多条消息引用；它们应当指向同一版本、同一哈希，
+    取最近一条即可。`message_citations` 不存正文，只存定位与哈希。
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT document_version_id::text AS document_version_id,
+                   quote_hash
+              FROM message_citations
+             WHERE chunk_id = %s::uuid
+             ORDER BY created_at DESC
+             LIMIT 1
+            """,
+            (chunk_id,),
+        )
+        return cur.fetchone()
+
+
 def create_run(conn: Connection, conversation_id: str, user_id: str) -> dict:
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(

@@ -283,3 +283,157 @@ def test_open_citation_happy_path_returns_content(conn, ids):
     )
     assert opened["chunk_id"] == ids["chunk_a"]
     assert opened["content"] == hit["content"]
+
+
+# ---------------------------------------------------------------- 读取端点（HTTP）
+#
+# 端点走的是应用自己的连接，所以这些用例必须**提交**变更，并在 finally 里恢复。
+# 每条都断言 404 响应不带正文/标题（不泄露受限内容）。
+
+
+def _exec(sql: str, params: tuple = ()) -> list:
+    """执行一条 DDL/DML；只有 SELECT 才取结果（UPDATE/DELETE 没有结果集）。"""
+    with psycopg.connect(_dsn(), autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(sql, params)
+        return list(cur.fetchall()) if cur.description is not None else []
+
+
+def _chunk_text(ids) -> str:
+    return _exec(
+        "SELECT content FROM indexed_chunks WHERE id = %s::uuid", (ids["chunk_a"],)
+    )[0][0]
+
+
+def _seed_citation(ids, quote_hash: str) -> str:
+    """造一条已落库引用（会话 → 消息 → 引用），返回 conversation_id 便于清理。"""
+    with psycopg.connect(_dsn(), autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO conversations (workspace_id, user_id, kb_ids) "
+            "VALUES (%s::uuid, %s::uuid, ARRAY[%s::uuid]) RETURNING id::text",
+            (ids["wa"], ids["user_a"], ids["kb_a"]),
+        )
+        conversation_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO messages (conversation_id, role, content, status) "
+            "VALUES (%s::uuid, 'assistant', 'stub', 'completed') RETURNING id::text",
+            (conversation_id,),
+        )
+        message_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO message_citations "
+            "(message_id, chunk_id, document_version_id, "
+            " start_offset, end_offset, quote_hash) "
+            "VALUES (%s::uuid, %s::uuid, %s::uuid, 0, 41, %s)",
+            (message_id, ids["chunk_a"], ids["ver_a"], quote_hash),
+        )
+    return conversation_id
+
+
+def test_open_citation_endpoint_returns_content(client, tokens, ids):
+    response = client.get(
+        f"/citations/{ids['chunk_a']}",
+        headers={"Authorization": tokens["user_a"]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["chunk_id"] == ids["chunk_a"]
+    assert body["document_version_id"] == ids["ver_a"]
+    assert "住宿报销上限" in body["content"]
+    assert "workspace_id" not in body
+
+
+def test_open_citation_endpoint_rejects_stale_version(client, tokens, ids):
+    """活动版本指针变了 → 旧 citation 404（不是 200）。"""
+    try:
+        _exec(
+            "UPDATE documents SET current_version_id = NULL WHERE id = %s::uuid",
+            (ids["doc_a"],),
+        )
+        response = client.get(
+            f"/citations/{ids['chunk_a']}",
+            headers={"Authorization": tokens["user_a"]},
+        )
+        assert response.status_code == 404
+        assert "住宿报销上限" not in response.text
+    finally:
+        _exec(
+            "UPDATE documents SET current_version_id = %s::uuid WHERE id = %s::uuid",
+            (ids["ver_a"], ids["doc_a"]),
+        )
+
+
+def test_open_citation_endpoint_rejects_deleted_document(client, tokens, ids):
+    try:
+        _exec(
+            "UPDATE documents SET deleted_at = now() WHERE id = %s::uuid",
+            (ids["doc_a"],),
+        )
+        response = client.get(
+            f"/citations/{ids['chunk_a']}",
+            headers={"Authorization": tokens["user_a"]},
+        )
+        assert response.status_code == 404
+        assert "住宿报销上限" not in response.text
+    finally:
+        _exec(
+            "UPDATE documents SET deleted_at = NULL WHERE id = %s::uuid",
+            (ids["doc_a"],),
+        )
+
+
+def test_open_citation_endpoint_rejects_revoked_member(client, tokens, ids):
+    """撤权后旧链接必须 404（require 走的是独立连接，所以要提交删除）。"""
+    try:
+        _exec(
+            "DELETE FROM memberships WHERE user_id = %s::uuid AND workspace_id = %s::uuid",
+            (ids["user_a"], ids["wa"]),
+        )
+        response = client.get(
+            f"/citations/{ids['chunk_a']}",
+            headers={"Authorization": tokens["user_a"]},
+        )
+        assert response.status_code == 404
+        assert "住宿报销上限" not in response.text
+    finally:
+        _exec(
+            "INSERT INTO memberships (user_id, workspace_id, role) "
+            "VALUES (%s::uuid, %s::uuid, 'contributor') "
+            "ON CONFLICT (user_id, workspace_id) DO NOTHING",
+            (ids["user_a"], ids["wa"]),
+        )
+
+
+def test_open_citation_endpoint_rejects_tampered_chunk(client, tokens, ids):
+    """落库引用的 quote_hash 与当前正文不符 → 404，且不泄露被替换后的正文。"""
+    original = _chunk_text(ids)
+    quote_hash = hashlib.sha256(original.encode("utf-8")).hexdigest()
+    conversation_id = _seed_citation(ids, quote_hash)
+    try:
+        _exec(
+            "UPDATE indexed_chunks SET content = content || '（被替换）' "
+            "WHERE id = %s::uuid",
+            (ids["chunk_a"],),
+        )
+        response = client.get(
+            f"/citations/{ids['chunk_a']}",
+            headers={"Authorization": tokens["user_a"]},
+        )
+        assert response.status_code == 404
+        assert "被替换" not in response.text
+        assert original[:10] not in response.text
+    finally:
+        _exec(
+            "UPDATE indexed_chunks SET content = %s WHERE id = %s::uuid",
+            (original, ids["chunk_a"]),
+        )
+        _exec("DELETE FROM conversations WHERE id = %s::uuid", (conversation_id,))
+
+
+def test_open_citation_endpoint_allows_uncited_chunk(client, tokens, ids):
+    """从未被引用过的片段：没有哈希可比，按"当前版本 + 权限"放行（06 §5.4）。"""
+    response = client.get(
+        f"/citations/{ids['chunk_b']}",
+        headers={"Authorization": tokens["user_b"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["chunk_id"] == ids["chunk_b"]
