@@ -173,28 +173,28 @@ GET  /agent-runs/{run_id}
 PyKnora/
 ├── app/                                  # 应用代码（不是 src/pyknora/）
 │   ├── api/
-│   │   ├── conversations.py              ⬜ 建会话/提问/列消息        成员五
-│   │   ├── agent_runs.py                 ⬜ 取消/查状态              成员五
+│   │   ├── conversations.py              ✅ 建会话/提问/列消息        成员五
+│   │   ├── agent_runs.py                 ✅ 取消/查状态              成员五
 │   │   └── （既有 workspaces/knowledge_bases/documents/search/citations/generations）
 │   ├── services/
-│   │   ├── chat.py                       ⬜ 问答管线（validate→retrieve→gate→generate→citations→persist）  成员五
-│   │   ├── chat_gateway.py               ⬜ ChatGateway 协议 + StubGateway                              成员五
+│   │   ├── chat.py                       ✅ 问答管线（validate→retrieve→gate→generate→citations→persist）  成员五
+│   │   ├── chat_gateway.py               ✅ ChatGateway 协议 + StubGateway                              成员五
 │   │   ├── evidence.py                   ⬜ 门控规则（无候选/低分/关键事实缺失）                        成员四
 │   │   └── （既有 knowledge_bases/document_versions/indexing/index_migration/citations/search）
 │   ├── repositories/
-│   │   ├── chat.py                       ⬜ 会话/消息/引用/运行 SQL      成员五
+│   │   ├── chat.py                       ✅ 会话/消息/引用/运行 SQL      成员五
 │   │   └── （既有 documents/indexing/knowledge_bases/memberships）
-│   └── main.py                           ⬜ 注册 conversations/agent_runs 两个 router                成员五
+│   └── main.py                           ✅ 注册 conversations/agent_runs 两个 router                成员五
 │
 ├── migrations/
 │   ├── 001_init.sql                      ✅ 9 张表
 │   ├── 002_add_failure_reason.sql        ✅
-│   └── 003_day03_chat.sql                ⬜ conversations/messages/message_citations/agent_runs       成员五
+│   └── 003_day03_chat.sql                ✅ conversations/messages/message_citations/agent_runs       成员五
 │
 ├── tests/
-│   ├── test_chat_api.py                  ⬜ 会话/消息接口 401/404/201/200                            成员五
-│   ├── test_chat_gateway.py              ⬜ stub 输出、E9 越界、无证据不调用                            成员五
-│   ├── test_eval_metrics.py              ⬜ Recall/Precision/P95 边界                                成员五
+│   ├── test_chat_api.py                  ✅ 会话/消息接口 401/404/201/200                            成员五
+│   ├── test_chat_gateway.py              ✅ stub 输出、E9 越界、无证据不调用                            成员五
+│   ├── test_eval_metrics.py              ✅ Recall/Precision/P95 边界                                成员五
 │   ├── test_chat_abstain.py              ⬜ 无证据/低分/拒答文案                                      成员一
 │   ├── test_deny.py                      ⬜ 跨区检索/会话/引用 404                                    成员一
 │   ├── test_stop_conditions.py           ⬜ 取消/超时/预算                                          成员一
@@ -210,9 +210,9 @@ PyKnora/
 │   │   ├── 员工手册v2.md                 ✅
 │   │   ├── 基本财务管理制度.md           ✅
 │   │   └── README.md                     ✅ 来源、哈希、转换说明
-│   ├── run_eval.py                       ⬜ seed / run --mode keyword|trgm --out                   成员五
+│   ├── run_eval.py                       ✅ seed / run --mode keyword|trgm --out                   成员五
 │   ├── baseline_config.yaml              ⬜ 基线配置快照                                            成员三
-│   └── results/                          ⬜ baseline_*.json / candidate_*.json
+│   └── results/                          ✅ baseline_keyword.json（候选待 M3）
 │
 ├── scripts/
 │   └── seed_eval.py                      ✅ 建 ws-a/ws-b 并导入语料
@@ -243,18 +243,21 @@ PyKnora/
 | `eval/seed_state.json` | seed 产出的 ws/kb/doc/version ID | 成员五 | ✅ |
 | `scripts/seed_eval.py` | 建 ws-a/ws-b 并导入语料 | 成员五 | ✅ |
 
-#### B. 待建骨架（成员五，按顺序）
+#### B. 成员五骨架（已建成）
 
-| # | 文件 | 内容 | 验收 |
-|---|---|---|---|
-| 1 | `migrations/003_day03_chat.sql` | `conversations`、`messages`、`message_citations`、`agent_runs` 四表 + 索引 | 迁移连跑两遍不报错；CI 通过 |
-| 2 | `app/repositories/chat.py` | 会话/消息/引用/运行的 SQL 函数 | 单测覆盖；SQL 不写在 service |
-| 3 | `app/api/conversations.py` | 建会话、提问、列消息 3 条路由 | `/docs` 可见；401/404 正确 |
-| 4 | `app/api/agent_runs.py` | 取消、查状态 2 条路由 | 非发起人 404；终态取消 409 |
-| 5 | `app/main.py` | 注册上述两个 router | `/openapi.json` 出现 5 条新路径 |
-| 6 | `app/services/chat_gateway.py` | `ChatGateway` 协议 + `StubGateway` + `ABSTAIN_MESSAGE` | `test_chat_gateway.py` 通过 |
-| 7 | `app/services/chat.py` | 管线骨架：validate → retrieve → gate → generate → citations → persist | `test_chat_api.py` 通过（无证据 abstained） |
-| 8 | `eval/run_eval.py` | `seed` / `run --mode keyword\|trgm --out`，输出 cases + summary | 能跑出 45 条 cases；`test_eval_metrics.py` 通过 |
+> **状态：8 项已全部建成并提交 dev（`4150e3b`，CI #39 三个绿）。**
+> 迁移已应用到共享库 `pyknora`；`pytest` 全量 417 passed。
+
+| # | 文件 | 内容 | 验收 | 状态 |
+|---|---|---|---|---|
+| 1 | `migrations/003_day03_chat.sql` | `conversations`、`messages`、`message_citations`、`agent_runs` 四表 + 索引 | 迁移连跑两遍不报错；CI 通过 | ✅ |
+| 2 | `app/repositories/chat.py` | 会话/消息/引用/运行的 SQL 函数 | 单测覆盖；SQL 不写在 service | ✅ |
+| 3 | `app/api/conversations.py` | 建会话、提问、列消息 3 条路由 | `/docs` 可见；401/404 正确 | ✅ |
+| 4 | `app/api/agent_runs.py` | 取消、查状态 2 条路由 | 非发起人 404；终态取消 409 | ✅ |
+| 5 | `app/main.py` | 注册上述两个 router | `/openapi.json` 出现 5 条新路径 | ✅ |
+| 6 | `app/services/chat_gateway.py` | `ChatGateway` 协议 + `StubGateway` + `ABSTAIN_MESSAGE` | `test_chat_gateway.py` 通过 | ✅ |
+| 7 | `app/services/chat.py` | 管线骨架：validate → retrieve → gate → generate → citations → persist | `test_chat_api.py` 通过（无证据 abstained） | ✅ |
+| 8 | `eval/run_eval.py` | `seed` / `run --mode keyword\|trgm --out`，输出 cases + summary | 能跑出 45 条 cases；`test_eval_metrics.py` 通过 | ✅ |
 
 #### C. 待建骨架（其他成员）
 
@@ -713,3 +716,4 @@ migrations/003_day03_chat.sql
 | v0.4 | 2026-12-03 | **补齐五处开工前提**：§4.3 接口请求/响应 schema 与错误码；§5.3 时段容量对齐；§6.4 stub 网关输出约定；§7.5 `run_eval.py` CLI 与结果 schema；§11.1 分支/PR/合并节奏 |
 | v0.5 | 2026-12-03 | **补 §4.4 骨架清单**：文件级清单分 A 已完成 / B 成员五待建 / C 其他成员待建；给出最小可运行顺序与完成定义 |
 | v0.6 | 2026-12-03 | §4.4 增加**树状目录骨架**（✅ 已有 / ⬜ 待建 + 负责人），与线下表并存：树看结构，表看验收 |
+| v0.7 | 2026-12-03 | 骨架落地：树中成员五的 8 项改为 ✅；B 表加状态列并标注 `4150e3b` / CI #39 绿；`results/` 已有 baseline_keyword.json |
