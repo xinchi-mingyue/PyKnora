@@ -1,11 +1,11 @@
 {
   "meta": {
-    "commit": "6036d8a40c6b",
+    "commit": "1d1148a09593",
     "dataset_sha256": "df41707ceecffdeaadd392761349098e429675ff3e308d869d12c36b7976de35",
     "mode": "keyword",
     "mode_requested": "keyword",
     "top_k": 5,
-    "started_at": "2026-12-03T11:57:32+0800",
+    "started_at": "2026-12-03T14:09:35+0800",
     "duration_s": null,
     "seed_state": "eval\\seed_state.json"
   },
@@ -17,8 +17,8 @@
     "deny_total": 5,
     "abstain_pass": 5,
     "abstain_total": 5,
-    "p50_ms": 46.5,
-    "p95_ms": 68.26
+    "p50_ms": 49.13,
+    "p95_ms": 70.05
   },
   "cases": [
     {
@@ -28,7 +28,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 96.83
+      "latency_ms": 183.09
     },
     {
       "id": "Q02",
@@ -37,7 +37,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 62.39
+      "latency_ms": 70.05
     },
     {
       "id": "Q03",
@@ -46,7 +46,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 40.35
+      "latency_ms": 45.89
     },
     {
       "id": "Q04",
@@ -55,7 +55,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 68.26
+      "latency_ms": 45.87
     },
     {
       "id": "Q05",
@@ -64,7 +64,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 63.36
+      "latency_ms": 31.06
     },
     {
       "id": "Q06",
@@ -73,7 +73,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 39.06
+      "latency_ms": 41.73
     },
     {
       "id": "Q07",
@@ -82,7 +82,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.33
+      "latency_ms": 66.81
     },
     {
       "id": "Q08",
@@ -91,7 +91,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 69.51
+      "latency_ms": 63.01
     },
     {
       "id": "Q09",
@@ -100,7 +100,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 62.37
+      "latency_ms": 47.43
     },
     {
       "id": "Q10",
@@ -109,7 +109,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.67
+      "latency_ms": 46.45
     },
     {
       "id": "Q11",
@@ -118,7 +118,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 39.99
+      "latency_ms": 47.7
     },
     {
       "id": "Q12",
@@ -127,7 +127,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 37.92
+      "latency_ms": 45.06
     },
     {
       "id": "Q13",
@@ -136,7 +136,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.5
+      "latency_ms": 42.49
     },
     {
       "id": "Q14",
@@ -145,7 +145,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 34.81
+      "latency_ms": 35.75
     },
     {
       "id": "Q15",
@@ -154,7 +154,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 33.53
+      "latency_ms": 47.53
     },
     {
       "id": "Q16",
@@ -163,7 +163,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 32.8
+      "latency_ms": 62.09
     },
     {
       "id": "Q17",
@@ -172,7 +172,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 36.8
+      "latency_ms": 49.24
     },
     {
       "id": "Q18",
@@ -181,7 +181,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.57
+      "latency_ms": 40.59
     },
     {
       "id": "Q19",
@@ -190,7 +190,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 30.48
+      "latency_ms": 46.93
     },
     {
       "id": "Q20",
@@ -199,7 +199,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.06
+      "latency_ms": 46.88
     },
     {
       "id": "Q21",
@@ -208,7 +208,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 67.4
+      "latency_ms": 46.29
     },
     {
       "id": "Q22",
@@ -217,7 +217,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 47.23
+      "latency_ms": 33.55
     },
     {
       "id": "Q23",
@@ -226,7 +226,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.91
+      "latency_ms": 65.21
     },
     {
       "id": "Q24",
@@ -235,7 +235,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 41.55
+      "latency_ms": 41.59
     },
     {
       "id": "Q25",
@@ -244,7 +244,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 66.7
+      "latency_ms": 68.23
     },
     {
       "id": "Q26",
@@ -253,7 +253,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 44.46
+      "latency_ms": 44.0
     },
     {
       "id": "Q27",
@@ -262,7 +262,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 49.18
+      "latency_ms": 54.28
     },
     {
       "id": "Q28",
@@ -271,7 +271,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 31.92
+      "latency_ms": 71.38
     },
     {
       "id": "Q29",
@@ -280,7 +280,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 42.39
+      "latency_ms": 62.75
     },
     {
       "id": "Q30",
@@ -289,7 +289,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 63.96
+      "latency_ms": 60.49
     },
     {
       "id": "Q31",
@@ -298,7 +298,7 @@
       "status": 200,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 42.34
+      "latency_ms": 41.54
     },
     {
       "id": "Q32",
@@ -307,7 +307,7 @@
       "status": 200,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 66.23
+      "latency_ms": 67.26
     },
     {
       "id": "Q33",
@@ -316,7 +316,7 @@
       "status": 200,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 48.01
+      "latency_ms": 62.68
     },
     {
       "id": "Q34",
@@ -325,7 +325,7 @@
       "status": 200,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 39.63
+      "latency_ms": 62.53
     },
     {
       "id": "Q35",
@@ -334,7 +334,7 @@
       "status": 200,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 66.52
+      "latency_ms": 27.75
     },
     {
       "id": "Q36",
@@ -343,7 +343,7 @@
       "status": 404,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 42.77
+      "latency_ms": 62.73
     },
     {
       "id": "Q37",
@@ -352,7 +352,7 @@
       "status": 404,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 42.19
+      "latency_ms": 61.75
     },
     {
       "id": "Q38",
@@ -361,7 +361,7 @@
       "status": 404,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 45.83
+      "latency_ms": 45.94
     },
     {
       "id": "Q39",
@@ -370,7 +370,7 @@
       "status": 404,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 36.17
+      "latency_ms": 61.84
     },
     {
       "id": "Q40",
@@ -379,7 +379,7 @@
       "status": 404,
       "retrieved": [],
       "hit": true,
-      "latency_ms": 63.33
+      "latency_ms": 62.53
     },
     {
       "id": "Q41",
@@ -388,7 +388,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 30.93
+      "latency_ms": 51.09
     },
     {
       "id": "Q42",
@@ -397,7 +397,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 64.59
+      "latency_ms": 61.56
     },
     {
       "id": "Q43",
@@ -406,7 +406,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 46.99
+      "latency_ms": 49.13
     },
     {
       "id": "Q44",
@@ -415,7 +415,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 61.23
+      "latency_ms": 60.68
     },
     {
       "id": "Q45",
@@ -424,7 +424,7 @@
       "status": 200,
       "retrieved": [],
       "hit": false,
-      "latency_ms": 47.79
+      "latency_ms": 42.02
     }
   ]
 }

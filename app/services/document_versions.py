@@ -345,6 +345,60 @@ def add_version(
     }
 
 
+def retry_document(conn: Connection, document: Document) -> dict:
+    """契约 D1 #14（缺口 G4）：重试当前失败版本。
+
+    - 只允许 `current_version_id` 处于 failed；其他状态返回 409，
+      避免把一次成功索引重跑成“处理中”；
+    - 复用原 `version_id`、原 source 和盘上原文，不新增版本（AC-03）；
+    - 状态走 `failed → processing → ready/failed`；重新处理失败时
+      把原因写回版本并返回 `status=failed`，不让接口抛 500。
+    """
+    if not document.current_version_id:
+        raise errors.conflict("文档没有可重试的版本")
+
+    version = document_repo.get_version(conn, document.current_version_id)
+    if version is None:
+        raise errors.conflict("文档没有可重试的版本")
+    if version.parse_status != "failed":
+        raise errors.conflict(
+            f"只有 failed 版本可以重试，当前状态：{version.parse_status}"
+        )
+
+    kb = kb_repo.get_kb(conn, document.kb_id)
+    if kb is None:
+        raise errors.not_found("知识库不存在")
+
+    mark_version_status(conn, version.id, "processing")
+    try:
+        # 用 savepoint 包住重新切片：写库失败时先回滚到 savepoint，
+        # 再落 failed；否则连接事务已中止，mark_version_status 也会失败。
+        with conn.transaction():
+            original = read_original(conn, version.id)
+            _index_new_version(
+                conn,
+                kb,
+                version.id,
+                original["filename"],
+                original["content"],
+            )
+    except Exception as exc:  # noqa: BLE001 - 重新处理的任何失败都要落版本状态，不能抛 500
+        reason = str(exc)[:500] or exc.__class__.__name__
+        mark_version_status(conn, version.id, "failed", reason)
+        return {
+            "document_id": document.id,
+            "version_id": version.id,
+            "status": "failed",
+            "failure_reason": reason,
+        }
+
+    return {
+        "document_id": document.id,
+        "version_id": version.id,
+        "status": "ready",
+    }
+
+
 def mark_version_status(
     conn: Connection,
     version_id: str,
