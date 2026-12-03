@@ -181,3 +181,18 @@ def get_citation(conn: Connection, chunk_id: str) -> dict | None:
         "document_deleted_at",
     )
     return dict(zip(keys, row))
+
+
+def list_generations(conn, kb_id: str) -> list[dict]:
+    """列出某知识库的全部代次，按 generation_no 升序。"""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT id::text AS id, generation_no, status
+              FROM index_generations
+             WHERE kb_id = %s::uuid
+             ORDER BY generation_no
+            """,
+            (kb_id,),
+        )
+        return cur.fetchall()

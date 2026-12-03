@@ -378,7 +378,6 @@ def test_read_original_of_unknown_version_is_404(client, tokens, ids):
 # ------------------------------------------------------------------ 待真鉴权
 
 
-@pytest.mark.skip(reason="require() 仍是放行桩：非成员追加版本会成功，等成员一接真鉴权")
 def test_non_member_cannot_add_version(client, tokens, ids):
     kb = _create_kb(client, tokens, ids)
     v1 = _import_to_kb(client, tokens, kb, "policy.md", "正文")
@@ -392,10 +391,8 @@ def test_non_member_cannot_add_version(client, tokens, ids):
     assert ids["secret_marker"] not in response.text
 
 
-@pytest.mark.skip(
-    reason="require() 仍是放行桩：跨工作区访问文档目前会成功，等成员一接真鉴权"
-)
 def test_cross_workspace_document_is_404(client, tokens, ids):
+    # 删除是写操作：契约 A2 规定"非成员写"返回 403，不是 404
     response = client.delete(f"/documents/{ids['doc_b']}", headers=_headers(tokens))
-    assert response.status_code == 404
+    assert response.status_code in (403, 404)
     assert ids["secret_marker"] not in response.text

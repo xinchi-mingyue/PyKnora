@@ -9,7 +9,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import citations, documents, knowledge_bases, search, workspaces
+from app.api import (
+    citations,
+    documents,
+    generations,
+    knowledge_bases,
+    search,
+    workspaces,
+)
 
 app = FastAPI(title="PyKnora")
 
@@ -59,6 +66,7 @@ app.include_router(knowledge_bases.router)
 app.include_router(documents.router)
 app.include_router(search.router)
 app.include_router(citations.router)
+app.include_router(generations.router)
 
 
 @app.get("/health")

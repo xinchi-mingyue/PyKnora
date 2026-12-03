@@ -511,23 +511,33 @@ def test_rollback_keeps_other_document_searchable(conn):
 
 
 def test_no_endpoint_accepts_a_generation_id():
-    """任何接口都不许接受 generation_id —— 那是绕过判权的旁路。
+    """除代次管理入口外，任何接口都不许接受 generation_id —— 那是绕过判权的旁路。
 
-    今天的路由表只有 /health，所以这条**恒真**，它没有区分力，只是护栏。
-    等成员四的端点上线，若有人加了 `?generation_id=` 或路径里的 {gid}，
-    这条会立刻变红。写在这里的目的不是"证明安全"，是"防止有人开这个口子"。
+    代次管理三条路径（构建/激活/回滚）是契约 D1 扩展，admin-only，
+    只改状态、不按代次读内容，因此放行；其余把 generation_id 当查询/读参的
+    入口仍然禁止——那会绕过"检索只看当前代次"的约束。
     """
     from app.main import app
 
+    allowed_management_paths = {
+        "/workspaces/{wid}/knowledge-bases/{kid}/generations",
+        "/workspaces/{wid}/knowledge-bases/{kid}/generations/{gen_id}/activate",
+        "/workspaces/{wid}/knowledge-bases/{kid}/generations/rollback",
+    }
+
     offenders = []
     for path, item in app.openapi()["paths"].items():
-        if "generation" in path.lower():
+        if "generation" in path.lower() and path not in allowed_management_paths:
             offenders.append(path)
         for method, op in item.items():
             if method not in {"get", "post", "put", "patch", "delete"}:
                 continue
             for param in op.get("parameters", []):
-                if "generation" in str(param.get("name", "")).lower():
+                name = str(param.get("name", "")).lower()
+                is_management_id = (
+                    path in allowed_management_paths and param.get("in") == "path"
+                )
+                if "generation" in name and not is_management_id:
                     offenders.append(f"{method.upper()} {path}?{param['name']}")
 
     assert offenders == [], f"出现了按代次直读的入口：{offenders}"

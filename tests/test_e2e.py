@@ -215,6 +215,18 @@ def test_e2e_04_generation_switch_and_rollback(client, tokens, ids, new_kb):
     kb_id, _ = new_kb
     headers = {"Authorization": tokens["admin_a"]}
 
+    # 新代次至少要有一份可重建的文档；先导入一份
+    up = client.post(
+        f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/documents",
+        headers=headers,
+        json={
+            "filename": "gen_demo.md",
+            "content": "代次切换演示：住宿上限每天 500 元。",
+            "source_type": "upload",
+        },
+    )
+    assert up.status_code in (200, 201, 202)
+
     # 构建新代次
     g = client.post(
         f"/workspaces/{ids['wa']}/knowledge-bases/{kb_id}/generations",

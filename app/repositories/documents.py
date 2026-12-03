@@ -287,3 +287,19 @@ def delete_document_cascade(conn: Connection, document_id: str) -> None:
     conn.execute(
         "UPDATE documents SET deleted_at = now() WHERE id = %s::uuid", (document_id,)
     )
+
+
+def list_current_version_ids(conn, kb_id: str) -> list[str]:
+    """取该知识库下"未删除、且有当前版本"的版本 ID（建新代次时用）。"""
+    rows = conn.execute(
+        """
+        SELECT current_version_id::text
+          FROM documents
+         WHERE kb_id = %s::uuid
+           AND deleted_at IS NULL
+           AND current_version_id IS NOT NULL
+         ORDER BY created_at
+        """,
+        (kb_id,),
+    ).fetchall()
+    return [row[0] for row in rows]

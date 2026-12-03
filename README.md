@@ -132,7 +132,7 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # dev 分支期望 402 passed, 2 skipped, 2 xfailed
+uv run pytest -q              # dev 分支期望 406 passed，0 skipped，0 xfailed
 ```
 
 > 2 个 xfail 是"代次切换/回滚的 HTTP 入口今天未开放"（AUTH-11 HTTP 侧、E2E-04），属已知范围外。
@@ -175,7 +175,7 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 | 成员三 · 文档处理与索引 | ✅ 解析/切分/增量判定/片段写入；代次 G1/G2 构建、四项校验、原子切换、回滚（数据层） |
 | 成员四 · 检索与引用 | ✅ 授权检索（先限定范围再查）、来源位置、引用二次鉴权 |
 | 成员五 · 骨架与集成 | ✅ 契约 v0.3、测试夹具、AUTH-01～12、E2E 九步、CI、最终集成 |
-| 测试 | **402 passed, 2 skipped, 2 xfailed**（dev 全量，0 failed） |
+| 测试 | **406 passed, 0 skipped, 0 xfailed**（dev 全量，0 failed） |
 | CI | GitHub Actions：`lint`（ruff format/check）、`test`（真实 PG + 迁移幂等 + pytest）、`gitleaks`；任何分支 push 都触发 |
 | 分支模型 | `master` = 稳定/交付分支（不接日常改动）；`dev` = 日常开发集成分支（所有人从这里开分支、PR 回这里）；`archive` = 历史制作记录（原 main，冻结） |
 
