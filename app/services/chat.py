@@ -1,18 +1,17 @@
 """Day03 问答管线（最小闭环）。
 
-顺序：retrieve → gate（无命中即拒答）→ generate（stub）→ citations 校验 → persist。
+顺序：retrieve → gate（证据门控）→ generate（stub）→ citations 校验 → persist。
 
 本轮范围：
 - 只做同步 JSON，不做 SSE；
-- 门控先用"无命中即 abstain"；低分阈值与语义充分性由成员四补；
-- 引用只接受 `[E1]..[En]`，落库前复核 KB 可读 / 文档未删 / 仍是当前版本。
+- 门控与引用复核的**规则本身**在 `app/services/evidence.py`（成员四 M4-1/M4-2/M4-3），
+  本文件只负责按顺序调用并把结论落进运行记录；
+- 引用编号只接受 `[E1]..[En]`，全部失效时整体降级为拒答。
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
-import re
+import os
 import time
 
 from psycopg import Connection
@@ -20,24 +19,29 @@ from psycopg import Connection
 from app.auth.identity import Principal
 from app.repositories import chat as chat_repo
 from app.repositories import indexing
+from app.services import evidence
 from app.services.chat_gateway import ABSTAIN_MESSAGE, ChatGateway, get_gateway
 
-_CITATION_RE = re.compile(r"\[E(\d+)\]")
 _TOP_K = 5
 
-
-def _position(raw) -> tuple[int, int]:
-    if isinstance(raw, dict):
-        return int(raw.get("char_start", 0)), int(raw.get("char_end", 0))
-    try:
-        data = json.loads(raw or "{}")
-    except (TypeError, ValueError):
-        return 0, 0
-    return int(data.get("char_start", 0)), int(data.get("char_end", 0))
+# 问答链路的检索模式（M3-1）：keyword（默认，Day02 行为）/ trgm / fusion。
+# ⚠️ 证据分数阈值 EVIDENCE_MIN_SCORE 与模式绑定：keyword 没有分数、trgm 在
+# [0, 0.19]、fusion 在 [0.12, 0.63]。换模式必须重新校准（见 06 §4.2）。
+_MODE_ENV = "CHAT_RETRIEVAL_MODE"
+_MODES = ("keyword", "trgm", "fusion")
 
 
-def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
+def retrieval_mode() -> str:
+    """问答链路使用的检索模式；未配置或非法值一律回退 keyword（保持旧行为）。"""
+    mode = (os.environ.get(_MODE_ENV) or "keyword").strip().lower()
+    return mode if mode in _MODES else "keyword"
+
+
+def _retrieve(
+    conn: Connection, kb_ids: list[str], query: str, mode: str | None = None
+) -> list[dict]:
     """在会话绑定的 KB 集合内检索；每个 KB 仍按"当前代次 + 当前版本"限定。"""
+    mode = mode or retrieval_mode()
     hits: list[dict] = []
     for kid in kb_ids:
         scope = indexing.get_searchable_scope(conn, kid)
@@ -53,7 +57,9 @@ def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
         name_by_version = {
             version_id: (doc_id, name) for doc_id, version_id, name in docs
         }
-        chunks = indexing.search_chunks(conn, generation_id, version_ids, query, _TOP_K)
+        chunks = indexing.search_chunks(
+            conn, generation_id, version_ids, query, _TOP_K, mode=mode
+        )
         for chunk in chunks:
             doc_id, name = name_by_version[chunk.document_version_id]
             hits.append(
@@ -66,30 +72,12 @@ def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
                     "document_name": name,
                     "content": chunk.content,
                     "source_position": chunk.source_position,
+                    # M3-1：keyword 模式为 None，trgm/fusion 为实数；
+                    # 门控的 LOW_SCORE 分支只在这种"有分"的情况下生效。
+                    "score": chunk.score,
                 }
             )
     return hits[:_TOP_K]
-
-
-def _valid_citation(conn: Connection, hit: dict) -> dict | None:
-    """落库前复核：KB 可读、文档未删、仍是当前版本。"""
-    ctx = indexing.get_chunk_context(conn, hit["chunk_id"])
-    if ctx is None or ctx["deleted_at"] is not None:
-        return None
-    if ctx["version_id"] != hit["document_version_id"]:
-        return None
-    if ctx["workspace_id"] != hit["workspace_id"]:
-        return None
-    start, end = _position(hit["source_position"])
-    return {
-        "chunk_id": hit["chunk_id"],
-        "document_version_id": hit["document_version_id"],
-        "document_name": hit["document_name"],
-        "start_offset": start,
-        "end_offset": end,
-        "quote_hash": hashlib.sha256(hit["content"].encode("utf-8")).hexdigest(),
-        "source_position": hit["source_position"],
-    }
 
 
 def _payload(run: dict, message: dict, citations: list[dict], usage: dict) -> dict:
@@ -103,6 +91,27 @@ def _payload(run: dict, message: dict, citations: list[dict], usage: dict) -> di
         },
         "usage": usage,
     }
+
+
+def _abstain(
+    conn: Connection,
+    run: dict,
+    conversation_id: str,
+    usage: dict,
+    gate_reason: str,
+) -> dict:
+    """统一拒答：固定文案、零引用、状态 abstained（SAFE-01/02）。"""
+    message = chat_repo.create_message(
+        conn,
+        conversation_id,
+        "assistant",
+        ABSTAIN_MESSAGE,
+        "abstained",
+        run["id"],
+    )
+    usage = {**usage, "gate_reason": gate_reason}
+    run = chat_repo.update_run(conn, run["id"], "abstained", usage=usage)
+    return _payload(run, message, [], usage)
 
 
 def answer(
@@ -120,69 +129,34 @@ def answer(
         conn, conversation["id"], "user", content, "completed", run["id"]
     )
 
-    hits = _retrieve(conn, list(conversation["kb_ids"]), content)
+    mode = retrieval_mode()
+    hits = _retrieve(conn, list(conversation["kb_ids"]), content, mode=mode)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
-
-    if not hits:
-        message = chat_repo.create_message(
-            conn,
-            conversation["id"],
-            "assistant",
-            ABSTAIN_MESSAGE,
-            "abstained",
-            run["id"],
-        )
-        run = chat_repo.update_run(
-            conn,
-            run["id"],
-            "abstained",
-            usage={"evidence_count": 0, "retrieval_ms": elapsed_ms},
-        )
-        return _payload(
-            run, message, [], {"evidence_count": 0, "retrieval_ms": elapsed_ms}
-        )
-
-    text = gateway.generate(content, hits)
-    by_index = {index: hit for index, hit in enumerate(hits, start=1)}
-    citations: list[dict] = []
-    seen: set[int] = set()
-    for raw in _CITATION_RE.findall(text):
-        index = int(raw)
-        if index in seen or index not in by_index:
-            continue
-        seen.add(index)
-        citation = _valid_citation(conn, by_index[index])
-        if citation is not None:
-            citations.append(citation)
-
-    # 模型引用了不存在的编号，或全部引用都失效 → 整体降级为拒答
-    if not citations:
-        message = chat_repo.create_message(
-            conn,
-            conversation["id"],
-            "assistant",
-            ABSTAIN_MESSAGE,
-            "abstained",
-            run["id"],
-        )
-        run = chat_repo.update_run(
-            conn,
-            run["id"],
-            "abstained",
-            usage={"evidence_count": len(hits), "retrieval_ms": elapsed_ms},
-        )
-        return _payload(
-            run, message, [], {"evidence_count": len(hits), "retrieval_ms": elapsed_ms}
-        )
-
-    message = chat_repo.create_message(
-        conn, conversation["id"], "assistant", text, "completed", run["id"]
-    )
-    chat_repo.add_citations(conn, message["id"], citations)
     usage = {
         "evidence_count": len(hits),
         "retrieval_ms": elapsed_ms,
-        "output_chars": len(text),
+        "retrieval_mode": mode,
     }
+
+    # 1. 证据门控：无候选 / 低分 / 关键事实缺失 → 不进入生成（SAFE-01/02）
+    decision = evidence.gate(hits, content)
+    if not decision.allowed:
+        return _abstain(conn, run, conversation["id"], usage, decision.reason)
+
+    # 2. 生成：证据以 [E1]..[En] 编号注入（stub 只拼文本，不做判断）
+    text = gateway.generate(content, hits)
+
+    # 3. 引用校验：越界编号、撤权、删除、旧版本、内容被替换 → 整条剔除
+    check = evidence.validate_citations(conn, principal, hits, text)
+    usage = {**usage, "dropped_citations": len(check.dropped)}
+    if not check.citations:
+        return _abstain(conn, run, conversation["id"], usage, "NO_VALID_CITATION")
+
+    # 4. 落库：消息 + 引用（含 quote_hash）+ 运行终态
+    message = chat_repo.create_message(
+        conn, conversation["id"], "assistant", text, "completed", run["id"]
+    )
+    chat_repo.add_citations(conn, message["id"], check.citations)
+    usage = {**usage, "output_chars": len(text)}
     run = chat_repo.update_run(conn, run["id"], "completed", usage=usage)
-    return _payload(run, message, citations, usage)
+    return _payload(run, message, check.citations, usage)
