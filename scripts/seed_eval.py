@@ -30,9 +30,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # 直接运行 scripts/xxx.py 时，sys.path[0] 是 scripts/，需要把项目根加进来
 sys.path.insert(0, str(ROOT))
 
-import app.config  # noqa: E402,F401  # 加载 .env
-from app.auth.identity import issue_token  # noqa: E402
-from app.main import app  # noqa: E402
+import app.config  # 加载 .env
+from app.auth.identity import issue_token
+from app.main import app
 
 CORPUS = ROOT / "eval" / "corpus"
 STATE = ROOT / "eval" / "seed_state.json"
@@ -89,9 +89,7 @@ def _purge(conn: psycopg.Connection) -> None:
             "  SELECT id FROM documents WHERE kb_id = %s::uuid))",
             (kb,),
         )
-        conn.execute(
-            "DELETE FROM index_generations WHERE kb_id = %s::uuid", (kb,)
-        )
+        conn.execute("DELETE FROM index_generations WHERE kb_id = %s::uuid", (kb,))
         conn.execute(
             "DELETE FROM document_versions WHERE document_id IN "
             "(SELECT id FROM documents WHERE kb_id = %s::uuid)",
@@ -104,7 +102,9 @@ def _purge(conn: psycopg.Connection) -> None:
         )
 
 
-def _upload(client: TestClient, headers: dict, wid: str, kid: str, filename: str, text: str):
+def _upload(
+    client: TestClient, headers: dict, wid: str, kid: str, filename: str, text: str
+):
     r = client.post(
         f"/workspaces/{wid}/knowledge-bases/{kid}/documents",
         headers=headers,
@@ -124,12 +124,8 @@ def _add_version(client: TestClient, headers: dict, did: str, filename: str, tex
     return r.json()
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--force", action="store_true", help="清掉旧评测文档后重建")
-    args = parser.parse_args()
-
-    if STATE.exists() and not args.force:
+def seed(force: bool = False) -> int:
+    if STATE.exists() and not force:
         print(f"[skip] {STATE} 已存在；需要重建请加 --force")
         return 0
 
@@ -139,7 +135,7 @@ def main() -> int:
 
     with psycopg.connect(DSN, autocommit=True) as conn:
         _setup(conn)
-        if args.force:
+        if force:
             _purge(conn)
 
     client = TestClient(app)
@@ -148,9 +144,7 @@ def main() -> int:
 
     # ws-a：v1 先导入，v2 作为新版本；文档名统一成 v2，供评测 title 匹配
     v1 = _upload(client, headers_a, WS_A, KB_A, "员工手册v1.md", text_v1)
-    v2 = _add_version(
-        client, headers_a, v1["document_id"], "员工手册v2.md", text_v2
-    )
+    v2 = _add_version(client, headers_a, v1["document_id"], "员工手册v2.md", text_v2)
     with psycopg.connect(DSN, autocommit=True) as conn:
         conn.execute(
             "UPDATE documents SET logical_name = %s WHERE id = %s::uuid",
@@ -158,9 +152,7 @@ def main() -> int:
         )
 
     # ws-b：财务制度
-    fin = _upload(
-        client, headers_b, WS_B, KB_B, "基本财务管理制度.md", text_fin
-    )
+    fin = _upload(client, headers_b, WS_B, KB_B, "基本财务管理制度.md", text_fin)
 
     state = {
         "ws_a": {"workspace_id": WS_A, "kb_id": KB_A, "user_id": USER_A},
@@ -185,6 +177,13 @@ def main() -> int:
     )
     print(f"[ok] seed 完成：{STATE}")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--force", action="store_true", help="清掉旧评测文档后重建")
+    args = parser.parse_args()
+    return seed(force=args.force)
 
 
 if __name__ == "__main__":

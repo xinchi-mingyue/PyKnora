@@ -10,7 +10,9 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import (
+    agent_runs,
     citations,
+    conversations,
     documents,
     generations,
     knowledge_bases,
@@ -67,6 +69,8 @@ app.include_router(documents.router)
 app.include_router(search.router)
 app.include_router(citations.router)
 app.include_router(generations.router)
+app.include_router(conversations.router)
+app.include_router(agent_runs.router)
 
 
 @app.get("/health")
