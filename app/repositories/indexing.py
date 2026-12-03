@@ -8,7 +8,9 @@
 其余索引构建/切换仍留给成员三。
 """
 
+import re
 from collections.abc import Sequence
+from typing import Any
 
 from psycopg import Connection
 from psycopg.rows import dict_row
@@ -112,37 +114,255 @@ def list_searchable_documents(
         return cur.fetchall()
 
 
+_SEARCH_MODES = ("keyword", "trgm", "fusion")
+
+# keyword：整句子串匹配，按 chunk_no 排序——与 Day02 行为逐字一致。
+# 注意这是"可用性基线"，不是"相关性排序"：自然语言问句几乎不会原样出现在正文里。
+_KEYWORD_SEARCH_SQL = """
+    SELECT id::text, generation_id::text, document_version_id::text,
+           chunk_no, content, source_position
+    FROM indexed_chunks
+    WHERE generation_id::text = %(generation_id)s
+      AND document_version_id::text = ANY(%(version_ids)s)
+      AND content ILIKE %(pattern)s
+    ORDER BY chunk_no
+    LIMIT %(top_k)s
+"""
+
+# trgm：pg_trgm 三元组相似度。内层先算分，外层再过滤排序，
+# 避免 similarity() 在 SELECT 与 WHERE 里各算一次导致的口径歧义。
+# 排序带 chunk_no / id 兜底：分数相同的行若顺序不定，测试会时绿时红。
+# 没有用 `content % %(query)s`：该操作符依赖连接级 GUC，set_limit() 会污染同连接的其他查询。
+_TRGM_SEARCH_SQL = """
+    SELECT id, generation_id, document_version_id, chunk_no, content,
+           source_position, score
+    FROM (
+        SELECT id::text AS id,
+               generation_id::text AS generation_id,
+               document_version_id::text AS document_version_id,
+               chunk_no, content, source_position,
+               similarity(content, %(query)s) AS score
+        FROM indexed_chunks
+        WHERE generation_id::text = %(generation_id)s
+          AND document_version_id::text = ANY(%(version_ids)s)
+    ) AS scored
+    WHERE score >= %(min_score)s
+    ORDER BY score DESC, chunk_no, id
+    LIMIT %(top_k)s
+"""
+
+# ---------------------------------------------------------------- fusion（M3-4）
+# 病根：similarity 是 Jaccard，分母含片段侧全部 trigram——正文越长分数越低，
+#       整句问句对 350 字正文只剩 0.003–0.05（docs/Day03/01-优化选型.md §3.5）。
+# 治法：只在「问句侧」提信息量——取 2–4 字子串，用文档频率 df 筛掉泛词
+#       （"公司""员工""是多少"），剩下的低 df 词命中即召回，再与 similarity 加权融合。
+#       df 的分母固定，不受片段长度影响，正好绕开 Jaccard 的结构性稀释。
+FUSION_TOP_TERMS = 5  # 保留前 K 个低 df 词
+FUSION_MAX_DF_RATIO = 0.20  # df 超过总片段数 20% 视为泛词丢弃
+FUSION_W1 = 0.6  # 词命中率权重
+FUSION_W2 = 0.4  # 整句相似度权重
+
+# 标点/空白处断开，避免"注册资本是多少"跨标点拼出伪词
+_TERM_SPLIT_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]+")
+
+# 一次查询算出所有候选词的 df 与总片段数：df 是库的属性，不能靠 Python 侧猜
+_FUSION_DF_SQL = """
+    WITH scope AS (
+        SELECT content
+          FROM indexed_chunks
+         WHERE generation_id::text = %(generation_id)s
+           AND document_version_id::text = ANY(%(version_ids)s)
+    )
+    SELECT t.term,
+           count(*) FILTER (WHERE s.content ILIKE ('%%' || t.term || '%%')) AS df,
+           (SELECT count(*) FROM scope) AS total
+      FROM (SELECT unnest(%(terms)s::text[]) AS term) AS t
+     CROSS JOIN scope AS s
+     GROUP BY t.term
+"""
+
+# 召回用 ILIKE ANY（命中任一词即可），排序用融合分：
+#   score = w1 × (命中词数 / 词数) + w2 × similarity(整句)
+# 第一项是"问句里的信息有多少落在片段里"，分子分母都只看问句，不吃片段长度。
+_FUSION_SEARCH_SQL = """
+    SELECT id, generation_id, document_version_id, chunk_no, content,
+           source_position, score
+    FROM (
+        SELECT c.id::text AS id,
+               c.generation_id::text AS generation_id,
+               c.document_version_id::text AS document_version_id,
+               c.chunk_no, c.content, c.source_position,
+               %(w1)s * (
+                   (SELECT count(*)
+                      FROM unnest(%(patterns)s::text[]) AS p
+                     WHERE c.content ILIKE p)::float8
+                   / %(term_count)s::float8
+               )
+               + %(w2)s * similarity(c.content, %(query)s) AS score
+          FROM indexed_chunks c
+         WHERE c.generation_id::text = %(generation_id)s
+           AND c.document_version_id::text = ANY(%(version_ids)s)
+           AND c.content ILIKE ANY(%(patterns)s::text[])
+    ) AS scored
+    WHERE score >= %(min_score)s
+    ORDER BY score DESC, chunk_no, id
+    LIMIT %(top_k)s
+"""
+
+
+def _candidate_terms(query: str, min_len: int = 2, max_len: int = 4) -> list[str]:
+    """按连续片段生成 2–4 字候选子串，按出现顺序去重。
+
+    不做词典分词：项目没有中文分词依赖，而 df 过滤能自动淘汰"的注""册资"
+    这类跨词边界的伪词（它们在原文里 df=0），等价于一个零成本分词器。
+    """
+    terms: list[str] = []
+    seen: set[str] = set()
+    for segment in _TERM_SPLIT_RE.split(query):
+        if not segment:
+            continue
+        length = len(segment)
+        for size in range(min_len, min(max_len, length) + 1):
+            for start in range(length - size + 1):
+                term = segment[start : start + size]
+                if term not in seen:
+                    seen.add(term)
+                    terms.append(term)
+    return terms
+
+
+def _pick_terms(scored: list[tuple[str, int]], top_terms: int) -> list[str]:
+    """按 df 升序挑词；互为子串的候选只留排在前面的那个。
+
+    "注册资本"(df=2) 与"注册"/"资本"/"册资"并存时只留前者：命中父串必然命中子串，
+    父串信息量更高，同时留着只会让"命中词数/词数"这个分母虚高。
+    """
+    picked: list[str] = []
+    for term, _df in scored:
+        if any(term in kept or kept in term for kept in picked):
+            continue
+        picked.append(term)
+        if len(picked) >= top_terms:
+            break
+    return picked
+
+
+def _fusion_terms(
+    conn: Connection,
+    generation_id: str,
+    version_ids: Sequence[str],
+    query: str,
+    top_terms: int,
+    max_df_ratio: float,
+) -> list[str]:
+    """抽词：候选子串 → 真实 df → 去掉 df=0（原文没有）和 df 过高的泛词 → 取前 K 个。
+
+    返回空列表代表抽词失败，调用方应退化为纯 trgm。
+    """
+    candidates = _candidate_terms(query)
+    if not candidates:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(
+            _FUSION_DF_SQL,
+            {
+                "generation_id": generation_id,
+                "version_ids": [str(v) for v in version_ids],
+                "terms": candidates,
+            },
+        )
+        rows = cur.fetchall()
+    if not rows:
+        return []
+    total = rows[0][2]
+    # 上限至少为 1：小库或窄范围下 total×0.2 会等于 0，把唯一命中的词也一起杀掉
+    df_cap = max(1, int(total * max_df_ratio))
+    scored = [(term, df) for term, df, _ in rows if 0 < df <= df_cap]
+    order = {term: index for index, term in enumerate(candidates)}
+    scored.sort(key=lambda item: (item[1], -len(item[0]), order[item[0]]))
+    return _pick_terms(scored, top_terms)
+
+
 def search_chunks(
     conn: Connection,
     generation_id: str,
     document_version_ids: Sequence[str],
     query: str,
     top_k: int,
+    mode: str = "keyword",
+    min_score: float = 0.0,
+    fusion_top_terms: int = FUSION_TOP_TERMS,
+    fusion_w1: float = FUSION_W1,
+    fusion_w2: float = FUSION_W2,
 ) -> list[IndexedChunk]:
-    """在指定代次 + 授权文档当前版本范围内做关键词检索（今天不接向量检索）。"""
+    """在指定代次 + 授权文档当前版本范围内检索（今天不接向量检索）。
+
+    参数
+        mode: "keyword"（默认）整句子串 ILIKE + 按 chunk_no 排序，与 Day02 完全一致；
+              "trgm" 按 pg_trgm 相似度降序，并返回真实分数；
+              "fusion" 先抽低 df 关键词召回，再按 w1×词命中率 + w2×整句相似度排序。
+        min_score: 对 trgm / fusion 生效的分数下限。默认 0.0 等于不过滤
+                   （两种分数都落在 [0,1]，不会为负）。
+        fusion_top_terms / fusion_w1 / fusion_w2: fusion 的可调参数，默认值即
+                   docs/Day03/01-优化选型.md §7.1 给出的起步值；HTTP 层不暴露，
+                   只供离线 A/B 调参使用。
+
+    为什么 trgm 不用 `content % query`：
+        该操作符依赖连接级 GUC `pg_trgm.similarity_threshold`，
+        `set_limit()` 改的是整条连接，连接被复用时会影响别的查询；
+        显式写 `similarity(...) >= %(min_score)s` 无副作用、可测试、可复现。
+        代价是放弃 GIN 索引加速——当前 240 行规模下索引本就选不上。
+
+    为什么 fusion 抽词失败要退化为 trgm：
+        "全是虚词/标点"或"候选词在语料里一个都没有"时，融合分无从算起。
+        退化保证 fusion 在坏输入下不劣于 trgm，也不会返回空列表。
+
+    为什么不做向量检索：
+        仓库没有 embedding 基础设施，Day03 明确不接（见 docs/Day03/00-开工约定.md）。
+    """
     if not document_version_ids:
         return []
-    sql = """
-        SELECT id::text, generation_id::text, document_version_id::text,
-               chunk_no, content, source_position
-        FROM indexed_chunks
-        WHERE generation_id::text = %(generation_id)s
-          AND document_version_id::text = ANY(%(version_ids)s)
-          AND content ILIKE %(pattern)s
-        ORDER BY chunk_no
-        LIMIT %(top_k)s
-    """
-    with conn.cursor() as cur:
-        cur.execute(
-            sql,
-            {
-                "generation_id": generation_id,
-                "version_ids": [str(v) for v in document_version_ids],
-                "pattern": f"%{query}%",
-                "top_k": top_k,
-            },
+    if mode not in _SEARCH_MODES:
+        raise ValueError(f"未知检索模式：{mode!r}，只支持 keyword / trgm / fusion")
+
+    params: dict[str, Any] = {
+        "generation_id": generation_id,
+        "version_ids": [str(v) for v in document_version_ids],
+        "top_k": top_k,
+    }
+    if mode == "trgm":
+        sql = _TRGM_SEARCH_SQL
+        params["query"] = query
+        params["min_score"] = min_score
+    elif mode == "fusion":
+        terms = _fusion_terms(
+            conn,
+            generation_id,
+            document_version_ids,
+            query,
+            fusion_top_terms,
+            FUSION_MAX_DF_RATIO,
         )
+        if terms:
+            sql = _FUSION_SEARCH_SQL
+            params["query"] = query
+            params["patterns"] = [f"%{term}%" for term in terms]
+            params["term_count"] = len(terms)
+            params["w1"] = fusion_w1
+            params["w2"] = fusion_w2
+            params["min_score"] = min_score
+        else:  # 抽词失败 → 退化为纯 trgm，不返回空
+            sql = _TRGM_SEARCH_SQL
+            params["query"] = query
+            params["min_score"] = min_score
+    else:
+        sql = _KEYWORD_SEARCH_SQL
+        params["pattern"] = f"%{query}%"
+
+    with conn.cursor() as cur:
+        cur.execute(sql, params)
         rows = cur.fetchall()
+    # keyword 分支只 SELECT 6 列，score 走 dataclass 默认值 None。
     return [IndexedChunk(*row) for row in rows]
 
 
