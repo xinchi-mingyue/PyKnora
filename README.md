@@ -177,7 +177,14 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 | 成员五 · 骨架与集成 | ✅ 契约 v0.3、测试夹具、AUTH-01～12、E2E 九步、CI、最终集成 |
 | 测试 | **402 passed, 2 skipped, 2 xfailed**（dev 全量，0 failed） |
 | CI | GitHub Actions：`lint`（ruff format/check）、`test`（真实 PG + 迁移幂等 + pytest）、`gitleaks`；任何分支 push 都触发 |
-| 分支模型 | `main` = 组长基线（含 CI）；`dev` = 集成分支；四人 feature 分支保留备查 |
+| 分支模型 | `master` = 稳定/交付分支（不接日常改动）；`dev` = 日常开发集成分支（所有人从这里开分支、PR 回这里）；`archive` = 历史制作记录（原 main，冻结） |
+
+**分支约定**：
+
+- 开工前先 `git pull origin dev`，从 `dev` 开自己的分支，PR 目标也是 `dev`
+- `master` 只接收 `dev` 的整体合并（里程碑/交付时），任何人不得直接推
+- `archive` 冻结，只作历史记录，不再接收提交
+- `dev` 的保护要求：PR + `lint` / `test` / `gitleaks` + 分支必须是最新
 
 **Day 2 交付文档**（`docs/Day02/`）：`00-波次0契约对齐.md`（v0.3 已签字）、`01-数据流图.md`（定稿）、
 `02-文档与索引版本记录.md`、`03-身份权限矩阵.md`、`04-越权测试报告.md`（汇总）、`05-技术设计与决策.md`（汇总）、
