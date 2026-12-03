@@ -163,6 +163,68 @@ GET  /agent-runs/{run_id}
 
 **授权规则**：会话只能被创建者读取；消息必须属于该会话；`kb_ids` 必须是"当前用户在该工作区可读集合"的子集。
 
+### 4.4 骨架清单（开工前必须存在）
+
+> 这张表是"文件级"的交付清单。组员开分支前先对照一遍：缺哪个文件，就知道自己或别人还差什么。
+
+#### A. 已完成（已提交 dev）
+
+| 文件 | 内容 | 负责人 | 状态 |
+|---|---|---|---|
+| `docs/Day03/Day03-执行计划.md` | 本计划 | 成员五 | ✅ |
+| `docs/Day03/00-开工约定.md` | 接口/时段/stub/评测/分支约定 | 成员五 | ✅ |
+| `eval/rag_eval_set.json` | 45 题（35 answer / 5 abstain / 5 deny） | 成员二 | ✅ |
+| `eval/corpus/员工手册v1.md`、`v2.md` | ws-a 语料 | 成员二 | ✅ |
+| `eval/corpus/基本财务管理制度.md` | ws-b 语料 | 成员二 | ✅ |
+| `eval/corpus/README.md` | 来源、哈希、转换说明 | 成员二 | ✅ |
+| `eval/seed_state.json` | seed 产出的 ws/kb/doc/version ID | 成员五 | ✅ |
+| `scripts/seed_eval.py` | 建 ws-a/ws-b 并导入语料 | 成员五 | ✅ |
+
+#### B. 待建骨架（成员五，按顺序）
+
+| # | 文件 | 内容 | 验收 |
+|---|---|---|---|
+| 1 | `migrations/003_day03_chat.sql` | `conversations`、`messages`、`message_citations`、`agent_runs` 四表 + 索引 | 迁移连跑两遍不报错；CI 通过 |
+| 2 | `app/repositories/chat.py` | 会话/消息/引用/运行的 SQL 函数 | 单测覆盖；SQL 不写在 service |
+| 3 | `app/api/conversations.py` | 建会话、提问、列消息 3 条路由 | `/docs` 可见；401/404 正确 |
+| 4 | `app/api/agent_runs.py` | 取消、查状态 2 条路由 | 非发起人 404；终态取消 409 |
+| 5 | `app/main.py` | 注册上述两个 router | `/openapi.json` 出现 5 条新路径 |
+| 6 | `app/services/chat_gateway.py` | `ChatGateway` 协议 + `StubGateway` + `ABSTAIN_MESSAGE` | `test_chat_gateway.py` 通过 |
+| 7 | `app/services/chat.py` | 管线骨架：validate → retrieve → gate → generate → citations → persist | `test_chat_api.py` 通过（无证据 abstained） |
+| 8 | `eval/run_eval.py` | `seed` / `run --mode keyword\|trgm --out`，输出 cases + summary | 能跑出 45 条 cases；`test_eval_metrics.py` 通过 |
+
+#### C. 待建骨架（其他成员）
+
+| # | 文件 | 内容 | 负责人 | 依赖 |
+|---|---|---|---|---|
+| 1 | `app/services/evidence.py` | 门控规则：无候选/低分/关键事实缺失 | 成员四 | 迁移 003 + 检索 score |
+| 2 | `tests/test_evidence_gate.py` | EV-01～EV-04 | 成员四 | 同上 |
+| 3 | `tests/test_citations.py` | 编号越界、撤权、删除、旧版本、`quote_hash` | 成员四 | chat 管线 |
+| 4 | `tests/test_deny.py` | 跨区检索/会话/引用 404 | 成员一 | 会话接口 |
+| 5 | `tests/test_chat_abstain.py` | 无证据/低分/拒答文案 | 成员一 | chat 管线 |
+| 6 | `tests/test_stop_conditions.py` | 取消/超时/预算 | 成员一 | `agent_runs` |
+| 7 | `tests/test_retrieval_score.py` | `mode` 切换与 `score` | 成员三 | 检索扩展 |
+
+#### D. 最小可运行顺序（缺一步都跑不通）
+
+```
+003 迁移
+  → chat 仓储
+    → 建会话/列消息接口
+      → stub 网关
+        → chat 管线（先支持 abstained）
+          → 提问接口
+            → run_eval（检索层）
+              → 门控/引用（成员四）
+                → 拒答/取消测试（成员一）
+```
+
+**完成定义**：
+
+- `/openapi.json` 出现 5 条新路径；
+- `pytest` 全绿（至少新增 6 个测试文件）；
+- `uv run python eval/run_eval.py run --mode keyword --out eval/results/baseline_keyword.json` 能产出 45 条 cases + summary。
+
 ---
 
 ## 五、五人分工
@@ -586,3 +648,4 @@ migrations/003_day03_chat.sql
 | v0.2 | 2026-12-03 | 按讲义与本仓库差异修订：代码路径改 `app/`；新增 §三 适配差异、§四 数据模型与接口、§六 检索评分与门控、§七 评测集与语料、§十一 CI；`superseded` 改为当前版本指针；明确不做完整 B（无 embedding）；8 份文档加负责人；硬门槛补验收方式 |
 | v0.3 | 2026-12-03 | **任务卡划分**：五人成员不变，每人 5 张任务卡（M1-1～M5-5），标出产出文件、验收标准、时段；新增关键路径与并行关系；W0 先动迁移/语料/检索 score，W4 收口回归与硬门槛自查 |
 | v0.4 | 2026-12-03 | **补齐五处开工前提**：§4.3 接口请求/响应 schema 与错误码；§5.3 时段容量对齐；§6.4 stub 网关输出约定；§7.5 `run_eval.py` CLI 与结果 schema；§11.1 分支/PR/合并节奏 |
+| v0.5 | 2026-12-03 | **补 §4.4 骨架清单**：文件级清单分 A 已完成 / B 成员五待建 / C 其他成员待建；给出最小可运行顺序与完成定义 |
