@@ -167,6 +167,69 @@ GET  /agent-runs/{run_id}
 
 > 这张表是"文件级"的交付清单。组员开分支前先对照一遍：缺哪个文件，就知道自己或别人还差什么。
 
+#### 目录骨架（✅ 已有 / ⬜ 待建）
+
+```text
+PyKnora/
+├── app/                                  # 应用代码（不是 src/pyknora/）
+│   ├── api/
+│   │   ├── conversations.py              ⬜ 建会话/提问/列消息        成员五
+│   │   ├── agent_runs.py                 ⬜ 取消/查状态              成员五
+│   │   └── （既有 workspaces/knowledge_bases/documents/search/citations/generations）
+│   ├── services/
+│   │   ├── chat.py                       ⬜ 问答管线（validate→retrieve→gate→generate→citations→persist）  成员五
+│   │   ├── chat_gateway.py               ⬜ ChatGateway 协议 + StubGateway                              成员五
+│   │   ├── evidence.py                   ⬜ 门控规则（无候选/低分/关键事实缺失）                        成员四
+│   │   └── （既有 knowledge_bases/document_versions/indexing/index_migration/citations/search）
+│   ├── repositories/
+│   │   ├── chat.py                       ⬜ 会话/消息/引用/运行 SQL      成员五
+│   │   └── （既有 documents/indexing/knowledge_bases/memberships）
+│   └── main.py                           ⬜ 注册 conversations/agent_runs 两个 router                成员五
+│
+├── migrations/
+│   ├── 001_init.sql                      ✅ 9 张表
+│   ├── 002_add_failure_reason.sql        ✅
+│   └── 003_day03_chat.sql                ⬜ conversations/messages/message_citations/agent_runs       成员五
+│
+├── tests/
+│   ├── test_chat_api.py                  ⬜ 会话/消息接口 401/404/201/200                            成员五
+│   ├── test_chat_gateway.py              ⬜ stub 输出、E9 越界、无证据不调用                            成员五
+│   ├── test_eval_metrics.py              ⬜ Recall/Precision/P95 边界                                成员五
+│   ├── test_chat_abstain.py              ⬜ 无证据/低分/拒答文案                                      成员一
+│   ├── test_deny.py                      ⬜ 跨区检索/会话/引用 404                                    成员一
+│   ├── test_stop_conditions.py           ⬜ 取消/超时/预算                                          成员一
+│   ├── test_citations.py                 ⬜ 编号越界/撤权/删除/旧版本/quote_hash                      成员四
+│   ├── test_evidence_gate.py             ⬜ EV-01～EV-04                                          成员四
+│   └── test_retrieval_score.py           ⬜ mode 切换与 score                                      成员三
+│
+├── eval/
+│   ├── rag_eval_set.json                 ✅ 45 题（35 answer / 5 abstain / 5 deny）
+│   ├── seed_state.json                   ✅ ws-a/ws-b、kb、document、version 的 ID
+│   ├── corpus/
+│   │   ├── 员工手册v1.md                 ✅
+│   │   ├── 员工手册v2.md                 ✅
+│   │   ├── 基本财务管理制度.md           ✅
+│   │   └── README.md                     ✅ 来源、哈希、转换说明
+│   ├── run_eval.py                       ⬜ seed / run --mode keyword|trgm --out                   成员五
+│   ├── baseline_config.yaml              ⬜ 基线配置快照                                            成员三
+│   └── results/                          ⬜ baseline_*.json / candidate_*.json
+│
+├── scripts/
+│   └── seed_eval.py                      ✅ 建 ws-a/ws-b 并导入语料
+│
+└── docs/Day03/
+    ├── 00-开工约定.md                    ✅ 接口/时段/stub/评测/分支约定
+    ├── Day03-执行计划.md                 ✅ 本文件
+    ├── 01-优化选型.md                    ⬜ 成员三
+    ├── 02-固定评测集与口径.md            ⬜ 成员二
+    ├── 03-基线评测报告.md                ⬜ 成员三 + 成员五
+    ├── 04-优化前后对比.md                ⬜ 成员三 + 成员五
+    ├── 05-失败样本记录.md                ⬜ 成员二
+    ├── 06-可信证据与引用设计.md          ⬜ 成员四
+    ├── 07-拒答停止与安全测试.md          ⬜ 成员一
+    └── 08-AI协作与问题清单.md            ⬜ 全员，成员五汇总
+```
+
 #### A. 已完成（已提交 dev）
 
 | 文件 | 内容 | 负责人 | 状态 |
@@ -649,3 +712,4 @@ migrations/003_day03_chat.sql
 | v0.3 | 2026-12-03 | **任务卡划分**：五人成员不变，每人 5 张任务卡（M1-1～M5-5），标出产出文件、验收标准、时段；新增关键路径与并行关系；W0 先动迁移/语料/检索 score，W4 收口回归与硬门槛自查 |
 | v0.4 | 2026-12-03 | **补齐五处开工前提**：§4.3 接口请求/响应 schema 与错误码；§5.3 时段容量对齐；§6.4 stub 网关输出约定；§7.5 `run_eval.py` CLI 与结果 schema；§11.1 分支/PR/合并节奏 |
 | v0.5 | 2026-12-03 | **补 §4.4 骨架清单**：文件级清单分 A 已完成 / B 成员五待建 / C 其他成员待建；给出最小可运行顺序与完成定义 |
+| v0.6 | 2026-12-03 | §4.4 增加**树状目录骨架**（✅ 已有 / ⬜ 待建 + 负责人），与线下表并存：树看结构，表看验收 |
