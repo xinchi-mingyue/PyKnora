@@ -96,10 +96,11 @@ UPDATE documents SET logical_name = '员工手册v2.md'
 generation_id = kb.active_generation_id
 created = generation_id is None
 if created:
-    generation_id = start_generation(...)   # 建 G1
-index_version(...)                          # 切片写入该代次
+    generation_id = start_generation(...)  # 建 G1
+index_version(...)  # 切片写入该代次
 if created:
-    validate_generation(...); activate_generation(...)   # 校验后激活
+    validate_generation(...)
+    activate_generation(...)  # 校验后激活
 ```
 
 推论，必须校验：
