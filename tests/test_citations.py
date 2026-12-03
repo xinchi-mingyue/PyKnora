@@ -126,7 +126,7 @@ def test_cit01_out_of_range_marker_is_dropped(conn, ids):
 def test_cit01_e2e_out_of_range_abstains(client, tokens, ids, conn, monkeypatch):
     """stub 故意输出 `[E9]`：整条回答降级为 abstained，且不落任何引用。"""
     hit = _chunk_hit(conn, ids)
-    monkeypatch.setattr(chat_service, "_retrieve", lambda conn, kb_ids, query: [hit])
+    monkeypatch.setattr(chat_service, "_retrieve", lambda *args, **kwargs: [hit])
     monkeypatch.setenv("STUB_CITATION", "E9")
 
     conversation = client.post(
@@ -151,7 +151,7 @@ def test_cit01_e2e_out_of_range_abstains(client, tokens, ids, conn, monkeypatch)
 def test_e2e_valid_citation_is_persisted(client, tokens, ids, conn, monkeypatch):
     """正常引用：`[E1]` 命中真实片段 → 落库，并能从消息列表读回。"""
     hit = _chunk_hit(conn, ids)
-    monkeypatch.setattr(chat_service, "_retrieve", lambda conn, kb_ids, query: [hit])
+    monkeypatch.setattr(chat_service, "_retrieve", lambda *args, **kwargs: [hit])
     monkeypatch.delenv("STUB_CITATION", raising=False)
 
     conversation = client.post(
