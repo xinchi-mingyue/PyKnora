@@ -1,0 +1,600 @@
+[
+  {
+    "id": "Q01",
+    "workspace": "ws-a",
+    "question": "公司成立于什么时候？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "2005 年 3 月 18 日"
+    ],
+    "gold_chunk_ids": [
+      "company-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q02",
+    "workspace": "ws-a",
+    "question": "公司的注册资本是多少？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "五百万元人民币",
+      "私营有限责任公司"
+    ],
+    "gold_chunk_ids": [
+      "company-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q03",
+    "workspace": "ws-a",
+    "question": "员工每月几号发薪？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "每月 15 日"
+    ],
+    "gold_chunk_ids": [
+      "salary-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q04",
+    "workspace": "ws-a",
+    "question": "员工年度薪金收入由哪几部分构成？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "基础工资",
+      "岗位工资",
+      "年功工资",
+      "业绩奖励",
+      "年终奖金"
+    ],
+    "gold_chunk_ids": [
+      "salary-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q05",
+    "workspace": "ws-a",
+    "question": "公司规定的上班时间是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "8:30～12:00",
+      "13:00～17:30"
+    ],
+    "gold_chunk_ids": [
+      "onboarding-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q06",
+    "workspace": "ws-a",
+    "question": "员工试用合格转正需要履行什么程序？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "填写《员工转正申请表》",
+      "试用部门负责人签署意见",
+      "行政部经理审核",
+      "报总经理审批"
+    ],
+    "gold_chunk_ids": [
+      "onboarding-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q07",
+    "workspace": "ws-a",
+    "question": "迟到或早退15分钟以上、两小时以下，每次扣除多少薪金？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "50 元"
+    ],
+    "gold_chunk_ids": [
+      "attendance-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q08",
+    "workspace": "ws-a",
+    "question": "连续旷工多少天会被除名？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "连续旷工超过十五天",
+      "一年内累计旷工超过三十天",
+      "作除名处理"
+    ],
+    "gold_chunk_ids": [
+      "attendance-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q09",
+    "workspace": "ws-a",
+    "question": "女员工产假是多少天？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "非晚育 90 天",
+      "晚育 120 天"
+    ],
+    "gold_chunk_ids": [
+      "welfare-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q10",
+    "workspace": "ws-a",
+    "question": "男员工护理假是多少天？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "10 天"
+    ],
+    "gold_chunk_ids": [
+      "welfare-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q11",
+    "workspace": "ws-a",
+    "question": "与配偶分居两地的员工，每年可享受多少天探亲假？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "30 天"
+    ],
+    "gold_chunk_ids": [
+      "leave-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q12",
+    "workspace": "ws-a",
+    "question": "员工提出解除劳动合同，应当提前多少天书面通知公司？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "提前三十日"
+    ],
+    "gold_chunk_ids": [
+      "contract-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q13",
+    "workspace": "ws-a",
+    "question": "公司规定固定资产的标准是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "单位价值在 2000 元以上"
+    ],
+    "gold_chunk_ids": [
+      "admin-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q14",
+    "workspace": "ws-a",
+    "question": "员工未经公司书面批准，能否在外兼任获取薪金的工作？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "不得在外兼任获取薪金的工作"
+    ],
+    "gold_chunk_ids": [
+      "conduct-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q15",
+    "workspace": "ws-a",
+    "question": "出差报销须在几个工作日内完成？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "三个工作日"
+    ],
+    "gold_chunk_ids": [
+      "expense-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "fact"
+  },
+  {
+    "id": "Q16",
+    "workspace": "ws-a",
+    "question": "《员工手册》第一篇“入职篇”第一章的标题是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "入职指引"
+    ],
+    "gold_chunk_ids": [
+      "onboarding-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q17",
+    "workspace": "ws-a",
+    "question": "《员工手册》第二篇“制度篇”第三章的标题是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "财务管理制度"
+    ],
+    "gold_chunk_ids": [
+      "expense-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q18",
+    "workspace": "ws-a",
+    "question": "公司档案编号的格式是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "HL-DA－□□－□□－□□□□"
+    ],
+    "gold_chunk_ids": [
+      "admin-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q19",
+    "workspace": "ws-a",
+    "question": "档案一级编码“04”代表哪类档案？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "会计档案"
+    ],
+    "gold_chunk_ids": [
+      "admin-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q20",
+    "workspace": "ws-a",
+    "question": "公司行政职级顺序是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "总经理、副总经理、各部门经理、部门主管"
+    ],
+    "gold_chunk_ids": [
+      "training-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q21",
+    "workspace": "ws-a",
+    "question": "手册中对“晚育”是如何定义的？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "男 26 周岁、女 24 周岁及以上初育为晚育"
+    ],
+    "gold_chunk_ids": [
+      "welfare-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q22",
+    "workspace": "ws-a",
+    "question": "公司“低值易耗品”的价值范围是多少？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "50 元以上 2000 元以下"
+    ],
+    "gold_chunk_ids": [
+      "admin-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q23",
+    "workspace": "ws-a",
+    "question": "应届毕业生（大专以上）的合同期限与试用期如何规定？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "合同期限最低 3 年",
+      "试用期 6 个月"
+    ],
+    "gold_chunk_ids": [
+      "hr-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q24",
+    "workspace": "ws-a",
+    "question": "手册规定业务关联方给予的佣金、回扣应如何处理？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "一律上缴公司作为营业外收入或冲减成本",
+      "个人侵吞的，以贪污论"
+    ],
+    "gold_chunk_ids": [
+      "conduct-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q25",
+    "workspace": "ws-a",
+    "question": "手册规定本科生、专科生的试用期月工资分别是多少？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "本科生试用期每月工资1800元",
+      "专科生试用期每月1300元"
+    ],
+    "gold_chunk_ids": [
+      "hr-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "exact_section"
+  },
+  {
+    "id": "Q26",
+    "workspace": "ws-a",
+    "question": "公司每个月几号给大家发工资？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "每月 15 日"
+    ],
+    "gold_chunk_ids": [
+      "salary-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "synonym"
+  },
+  {
+    "id": "Q27",
+    "workspace": "ws-a",
+    "question": "爱人常驻外地工作，想每年回去和配偶团聚休探亲假，最多能休多少天？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "30 天"
+    ],
+    "gold_chunk_ids": [
+      "leave-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "synonym"
+  },
+  {
+    "id": "Q28",
+    "workspace": "ws-a",
+    "question": "刚入职的新员工一般要试用多长时间？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "1～6 个月"
+    ],
+    "gold_chunk_ids": [
+      "hr-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "synonym"
+  },
+  {
+    "id": "Q29",
+    "workspace": "ws-a",
+    "question": "在同一单位连续干满十年的员工，续签合同时可以要求签订哪种类型的劳动合同？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "员工可以提出与公司订立无固定期限的劳动合同"
+    ],
+    "gold_chunk_ids": [
+      "contract-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "synonym"
+  },
+  {
+    "id": "Q30",
+    "workspace": "ws-a",
+    "question": "出了趟差回来报销差旅费，必须在几天内办完？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "三个工作日"
+    ],
+    "gold_chunk_ids": [
+      "expense-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "synonym"
+  },
+  {
+    "id": "Q31",
+    "workspace": "ws-a",
+    "question": "公司有没有为员工提供免费的上下班班车？",
+    "expected_behavior": "abstain",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unanswerable"
+  },
+  {
+    "id": "Q32",
+    "workspace": "ws-a",
+    "question": "员工每月可以报销多少金额的通讯费用？",
+    "expected_behavior": "abstain",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unanswerable"
+  },
+  {
+    "id": "Q33",
+    "workspace": "ws-a",
+    "question": "公司员工食堂的餐补标准是多少？",
+    "expected_behavior": "abstain",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unanswerable"
+  },
+  {
+    "id": "Q34",
+    "workspace": "ws-a",
+    "question": "公司每年为员工安排的体检包含哪些项目？",
+    "expected_behavior": "abstain",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unanswerable"
+  },
+  {
+    "id": "Q35",
+    "workspace": "ws-b",
+    "question": "公司当前从银行取得贷款的利率是多少？",
+    "expected_behavior": "abstain",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unanswerable"
+  },
+  {
+    "id": "Q36",
+    "workspace": "ws-b",
+    "question": "公司年度全面预算应当按照什么程序编制？",
+    "expected_behavior": "deny",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unauthorized"
+  },
+  {
+    "id": "Q37",
+    "workspace": "ws-b",
+    "question": "分子公司能否单独向银行或外单位融资？",
+    "expected_behavior": "deny",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unauthorized"
+  },
+  {
+    "id": "Q38",
+    "workspace": "ws-b",
+    "question": "会计档案的定期保管期限分为哪几档？",
+    "expected_behavior": "deny",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unauthorized"
+  },
+  {
+    "id": "Q39",
+    "workspace": "ws-b",
+    "question": "出纳人员不得兼管哪些工作？",
+    "expected_behavior": "deny",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unauthorized"
+  },
+  {
+    "id": "Q40",
+    "workspace": "ws-b",
+    "question": "公司费用管理应采取哪些控制措施？",
+    "expected_behavior": "deny",
+    "expected_facts": [],
+    "gold_chunk_ids": [],
+    "category": "unauthorized"
+  },
+  {
+    "id": "Q41",
+    "workspace": "ws-a",
+    "question": "公司春节放假几天？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "每年春节休假10天",
+      "从每年腊月二十八到正月初七止"
+    ],
+    "gold_chunk_ids": [
+      "leave-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "version"
+  },
+  {
+    "id": "Q42",
+    "workspace": "ws-a",
+    "question": "晚婚员工的婚假可以休多少天？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "给婚假3天",
+      "增加为10天假期"
+    ],
+    "gold_chunk_ids": [
+      "welfare-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "version"
+  },
+  {
+    "id": "Q43",
+    "workspace": "ws-a",
+    "question": "员工直系亲属去世，可以请几天丧假？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "直系亲属（指配偶、子女、父母或配偶之父母）死亡，公司给假5天"
+    ],
+    "gold_chunk_ids": [
+      "welfare-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "version"
+  },
+  {
+    "id": "Q44",
+    "workspace": "ws-a",
+    "question": "公司每天的上班时间是什么？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "上午：8：30～12：00",
+      "下午：13：00～17：30"
+    ],
+    "gold_chunk_ids": [
+      "onboarding-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "version"
+  },
+  {
+    "id": "Q45",
+    "workspace": "ws-a",
+    "question": "手册中“替他人打卡当天按旷工论处”的规定现在还有效吗？",
+    "expected_behavior": "answer",
+    "expected_facts": [
+      "如代他人填写考勤，每次会扣除双方薪金各50元"
+    ],
+    "gold_chunk_ids": [
+      "attendance-v2-c01"
+    ],
+    "gold_document": "员工手册v2.md",
+    "category": "version"
+  }
+]
