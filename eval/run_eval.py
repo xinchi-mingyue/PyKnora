@@ -3,7 +3,7 @@
 当前范围（骨架）：
 - 只评测检索层：answer 题看 top-5 是否覆盖 expected_facts；deny 看 404；abstain 看是否无命中。
 - 问答层（证据门控/引用）由成员四接入后，再在同一 cases 结构上扩展。
-- `--mode trgm` 目前等价于 keyword；M3-1 完成后接入真实 trgm 排序。
+- `--mode` 支持 keyword / trgm / fusion，三种都走真实检索路径。
 
 用法：
     uv run python eval/run_eval.py seed
@@ -67,13 +67,18 @@ def _headers(user_id: str) -> dict[str, str]:
 
 
 def _search(
-    client: TestClient, wid: str, kid: str, user_id: str, query: str
+    client: TestClient,
+    wid: str,
+    kid: str,
+    user_id: str,
+    query: str,
+    mode: str = "keyword",
 ) -> tuple[int, list[dict], float]:
     started = time.perf_counter()
     response = client.post(
         f"/workspaces/{wid}/knowledge-bases/{kid}/search",
         headers=_headers(user_id),
-        json={"query": query, "top_k": 5},
+        json={"query": query, "top_k": 5, "mode": mode},
     )
     elapsed = (time.perf_counter() - started) * 1000
     items = response.json().get("items", []) if response.status_code == 200 else []
@@ -81,8 +86,6 @@ def _search(
 
 
 def run(mode: str, out_path: Path) -> int:
-    if mode != "keyword":
-        print(f"[warn] mode={mode} 尚未实现，本轮按 keyword 跑；M3-1 完成后接入 trgm")
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
     state = json.loads(STATE.read_text(encoding="utf-8"))
     ws_a, ws_b = state["ws_a"], state["ws_b"]
@@ -102,6 +105,7 @@ def run(mode: str, out_path: Path) -> int:
                 ws_b["kb_id"],
                 ws_a["user_id"],
                 q["question"],
+                mode=mode,
             )
             passed = status == 404
             snippets = []
@@ -113,6 +117,7 @@ def run(mode: str, out_path: Path) -> int:
                 target["kb_id"],
                 target["user_id"],
                 q["question"],
+                mode=mode,
             )
             snippets = [item.get("snippet", "") for item in items]
             gold_doc = q.get("gold_document", "")
@@ -185,7 +190,7 @@ def run(mode: str, out_path: Path) -> int:
         "meta": {
             "commit": _git_commit(),
             "dataset_sha256": _sha(DATASET.read_bytes()),
-            "mode": "keyword" if mode != "keyword" else mode,
+            "mode": mode,
             "mode_requested": mode,
             "top_k": 5,
             "started_at": started_at,
@@ -228,7 +233,9 @@ def main() -> int:
     sub.add_parser("seed", help="调用 scripts/seed_eval.py 建评测数据")
 
     run_parser = sub.add_parser("run", help="跑一遍评测")
-    run_parser.add_argument("--mode", default="keyword", choices=["keyword", "trgm"])
+    run_parser.add_argument(
+        "--mode", default="keyword", choices=["keyword", "trgm", "fusion"]
+    )
     run_parser.add_argument(
         "--out", default="eval/results/baseline_keyword.json", type=Path
     )

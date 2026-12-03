@@ -60,3 +60,6 @@ Thumbs.db
 # 手工备份目录与备份文件（如 backup-2026-12-01/、config.bak）。
 backup*/
 *.bak
+# pytest 的 basetemp：本机系统临时目录不可用时，pytest 会退化到在仓库根
+# 建 pytest-of-<用户名>/，里面有每次运行的临时文件与截图，属于运行产物。
+pytest-of-*/
