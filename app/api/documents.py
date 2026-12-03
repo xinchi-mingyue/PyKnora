@@ -95,6 +95,21 @@ async def add_document_version(
     return result
 
 
+@router.post(
+    "/documents/{did}/retry",
+    summary="重试失败版本（契约 D1 #14 / 缺口 G4）",
+)
+async def retry_document(
+    did: UUID,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> dict:
+    """只接受 `failed` 的当前版本；重新切片成功返回 `ready`，失败返回原因。"""
+    document: Document = document_service.get_document_or_404(conn, str(did))
+    await require(principal, document.workspace_id, "document:write")
+    return document_service.retry_document(conn, document)
+
+
 @router.get(
     "/workspaces/{wid}/knowledge-bases/{kid}/documents",
     summary="列出文档与最新状态（契约 D1 #6）",
