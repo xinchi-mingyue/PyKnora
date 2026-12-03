@@ -1,0 +1,430 @@
+{
+  "meta": {
+    "commit": "65c23081a45d",
+    "dataset_sha256": "f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c",
+    "mode": "keyword",
+    "mode_requested": "keyword",
+    "top_k": 5,
+    "started_at": "2026-12-03T19:17:56+0800",
+    "duration_s": null,
+    "seed_state": "eval\\seed_state.json"
+  },
+  "summary": {
+    "n": 45,
+    "recall_at_5": 0.0,
+    "precision_at_5": 0.0,
+    "deny_pass": 5,
+    "deny_total": 5,
+    "abstain_pass": 5,
+    "abstain_total": 5,
+    "p50_ms": 41.11,
+    "p95_ms": 64.78
+  },
+  "cases": [
+    {
+      "id": "Q01",
+      "question": "公司成立于什么时候？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 223.42
+    },
+    {
+      "id": "Q02",
+      "question": "公司的注册资本是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 39.27
+    },
+    {
+      "id": "Q03",
+      "question": "员工每月几号发薪？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 33.05
+    },
+    {
+      "id": "Q04",
+      "question": "员工年度薪金收入由哪几部分构成？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 43.75
+    },
+    {
+      "id": "Q05",
+      "question": "公司规定的上班时间是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 33.91
+    },
+    {
+      "id": "Q06",
+      "question": "员工试用合格转正需要履行什么程序？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 36.27
+    },
+    {
+      "id": "Q07",
+      "question": "迟到或早退15分钟以上、两小时以下，每次扣除多少薪金？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 32.5
+    },
+    {
+      "id": "Q08",
+      "question": "连续旷工多少天会被除名？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 50.4
+    },
+    {
+      "id": "Q09",
+      "question": "女员工产假是多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 34.19
+    },
+    {
+      "id": "Q10",
+      "question": "男员工护理假是多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 32.13
+    },
+    {
+      "id": "Q11",
+      "question": "与配偶分居两地的员工，每年可享受多少天探亲假？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 33.49
+    },
+    {
+      "id": "Q12",
+      "question": "员工提出解除劳动合同，应当提前多少天书面通知公司？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 35.07
+    },
+    {
+      "id": "Q13",
+      "question": "公司规定固定资产的标准是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 41.12
+    },
+    {
+      "id": "Q14",
+      "question": "员工未经公司书面批准，能否在外兼任获取薪金的工作？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 63.84
+    },
+    {
+      "id": "Q15",
+      "question": "出差报销须在几个工作日内完成？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 41.11
+    },
+    {
+      "id": "Q16",
+      "question": "《员工手册》第一篇“入职篇”第一章的标题是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 40.09
+    },
+    {
+      "id": "Q17",
+      "question": "《员工手册》第二篇“制度篇”第三章的标题是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 38.01
+    },
+    {
+      "id": "Q18",
+      "question": "公司档案编号的格式是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 37.14
+    },
+    {
+      "id": "Q19",
+      "question": "档案一级编码“04”代表哪类档案？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 36.09
+    },
+    {
+      "id": "Q20",
+      "question": "公司行政职级顺序是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 41.2
+    },
+    {
+      "id": "Q21",
+      "question": "手册中对“晚育”是如何定义的？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 75.02
+    },
+    {
+      "id": "Q22",
+      "question": "公司“低值易耗品”的价值范围是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 41.9
+    },
+    {
+      "id": "Q23",
+      "question": "应届毕业生（大专以上）的合同期限与试用期如何规定？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 41.9
+    },
+    {
+      "id": "Q24",
+      "question": "手册规定业务关联方给予的佣金、回扣应如何处理？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 45.91
+    },
+    {
+      "id": "Q25",
+      "question": "手册规定本科生、专科生的试用期月工资分别是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 49.52
+    },
+    {
+      "id": "Q26",
+      "question": "公司每个月几号给大家发工资？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 42.29
+    },
+    {
+      "id": "Q27",
+      "question": "爱人常驻外地工作，想每年回去和配偶团聚休探亲假，最多能休多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 33.01
+    },
+    {
+      "id": "Q28",
+      "question": "刚入职的新员工一般要试用多长时间？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 52.75
+    },
+    {
+      "id": "Q29",
+      "question": "在同一单位连续干满十年的员工，续签合同时可以要求签订哪种类型的劳动合同？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 32.94
+    },
+    {
+      "id": "Q30",
+      "question": "出了趟差回来报销差旅费，必须在几天内办完？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 43.79
+    },
+    {
+      "id": "Q31",
+      "question": "公司有没有为员工提供免费的上下班班车？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 32.37
+    },
+    {
+      "id": "Q32",
+      "question": "员工每月可以报销多少金额的通讯费用？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 41.65
+    },
+    {
+      "id": "Q33",
+      "question": "公司员工食堂的餐补标准是多少？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 64.78
+    },
+    {
+      "id": "Q34",
+      "question": "公司每年为员工安排的体检包含哪些项目？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 33.4
+    },
+    {
+      "id": "Q35",
+      "question": "公司当前从银行取得贷款的利率是多少？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 41.02
+    },
+    {
+      "id": "Q36",
+      "question": "公司年度全面预算应当按照什么程序编制？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 44.14
+    },
+    {
+      "id": "Q37",
+      "question": "分子公司能否单独向银行或外单位融资？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 62.83
+    },
+    {
+      "id": "Q38",
+      "question": "会计档案的定期保管期限分为哪几档？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 46.49
+    },
+    {
+      "id": "Q39",
+      "question": "出纳人员不得兼管哪些工作？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 27.5
+    },
+    {
+      "id": "Q40",
+      "question": "公司费用管理应采取哪些控制措施？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 49.35
+    },
+    {
+      "id": "Q41",
+      "question": "公司春节放假几天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 50.37
+    },
+    {
+      "id": "Q42",
+      "question": "晚婚员工的婚假可以休多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 31.97
+    },
+    {
+      "id": "Q43",
+      "question": "员工直系亲属去世，可以请几天丧假？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 32.76
+    },
+    {
+      "id": "Q44",
+      "question": "公司每天的上班时间是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 32.55
+    },
+    {
+      "id": "Q45",
+      "question": "手册中“替他人打卡当天按旷工论处”的规定现在还有效吗？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [],
+      "hit": false,
+      "latency_ms": 57.21
+    }
+  ]
+}

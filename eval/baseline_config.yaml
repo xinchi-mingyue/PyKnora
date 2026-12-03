@@ -1,0 +1,195 @@
+# ============================================================================
+# Day03 基线配置快照（M3 / T7）
+#
+# 用途
+#   任何一次"优化前后对比"开始之前，先核对本文件。凡是与这里不一致的数字，
+#   不许放进同一张表比较。硬门槛 4 要求的"基线与候选可复现"，靠的就是这份快照。
+#
+# 一个必须说清的限制
+#   本文件目前**不被任何程序读取**——run_eval.py 只吃命令行参数，仓库也没装 pyyaml。
+#   它是人工核对用的快照，不是"改了它就会生效"的开关。
+#   真正的校验靠 §checks 里那几条命令，它们比对的是文件哈希与库里的实际行数。
+#
+# 负责人
+#   Day03-执行计划.md §4.4 目录表标注"成员三"；同一文件 §5.1 的 M5-3 把本文件
+#   列入成员五范围。两处不一致，本文件按 §4.4 由成员三产出，差异已登记到
+#   docs/Day03/08-AI协作与问题清单.md。
+# ============================================================================
+
+meta:
+  version: v1.1
+  created_at: "2026-12-03T17:26:00+08:00"
+  updated_at: "2026-12-03T19:20:00+08:00"
+  owner: 成员三
+  supersedes: v1.0
+  change_note: >
+    v1.0 记的 commit 是 e5c8f01，但那个提交里没有 trgm/fusion 分支
+    （run_eval.py 写着「--mode trgm 尚未实现，本轮按 keyword 跑」），
+    三份结果实际是工作区未提交时跑的，不可追溯。v1.1 改为三份结果共同的
+    真实提交 65c2308，并补 fusion 模式与结果条目。
+
+# ---------------------------------------------------------------------------
+# 代码版本
+# ---------------------------------------------------------------------------
+code:
+  # 三份结果（keyword / trgm / fusion）的 meta.commit 都是这个提交
+  commit: 65c23081a45d45a8147fd62893ec8e0ecd3df8af
+  commit_short: 65c2308
+  commit_time: "2026-12-03T19:17:51+08:00"
+  branch: feature-mlr-day3
+
+  # 这份配置写于结果跑完之后，所以 HEAD 就是上面这个提交，无需再解释偏差。
+  # 上一版曾记 e5c8f01，那个提交里没有 trgm/fusion 代码，已作废（见 meta.change_note）。
+  head_when_written: 65c2308
+  head_app_dir_identical_to_commit: true   # 指 app/、tests/、migrations/ 无未提交改动
+
+# ---------------------------------------------------------------------------
+# 评测集（变了就作废所有基线）
+# ---------------------------------------------------------------------------
+dataset:
+  path: eval/rag_eval_set.json
+  sha256: f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c
+  total: 45
+  breakdown:
+    answer: 35
+    deny: 5
+    abstain: 5
+  note: >
+    answer 题全部有 expected_facts，Recall 分母恒为 35。
+    abstain 题的 expected_facts 为空，判定走代理口径 len(items)==0，已知失效（见 02-固定评测集与口径.md §3.6）。
+
+# ---------------------------------------------------------------------------
+# 语料
+# ---------------------------------------------------------------------------
+corpus:
+  dir: eval/corpus
+  files:
+    - name: 员工手册v1.md
+      sha256: e0ff204b5354d0256d8ea0063ae8d82783503500304706a443761b9b8e9ba348
+      role: v2 的历史版本，不参与当前召回（用于验证版本隔离）
+    - name: 员工手册v2.md
+      sha256: 723cacb158beec364902609b9caeb4743b373caa0b402ce0e0523ec58a95aabc
+      role: ws-a 当前版本，35 道 answer 题的证据来源
+    - name: 基本财务管理制度.md
+      sha256: 19175740d6954792c419bef3aefcdadf6d51cff5da2a167ca82abb955a750362
+      role: ws-b，deny 题的越权目标
+
+# ---------------------------------------------------------------------------
+# 数据状态（seed 之后实测）
+# ---------------------------------------------------------------------------
+seed:
+  script: scripts/seed_eval.py
+  state_file: eval/seed_state.json
+  workspaces:
+    ws_a: aaaaaaaa-0000-4000-8000-0000000000a1
+    ws_b: aaaaaaaa-0000-4000-8000-0000000000a2
+  knowledge_bases:
+    kb_a: cccccccc-0000-4000-8000-0000000000a1
+    kb_b: cccccccc-0000-4000-8000-0000000000a2
+  active_generations:
+    kb_a: b50bb0f9-8dd1-4a84-b8fe-34f9e7323476
+    kb_b: add34bc0-7b0b-45a9-aca2-2a4f576efa78
+  measured:
+    chunks: 225          # 两个评测库合计
+    versions: 3          # 员工手册 v1、v2、财务制度
+  caveat: >
+    seed_state.json 不含 generation_id 与 chunk_count 字段，active_generations
+    与 measured 两处都是直接查库得到的，重建 seed 后必须重查。
+    另：seed_state.json 里的 document_id/version_id 属于“当前所连的那个库”——
+    本地库（localhost:5433）与共享库（10.55.50.32:5433）对同一份语料会给不同 UUID，
+    因此它不能当跨机器的复现凭据（已实测：两侧各只有一个 ID 存在、片段数同为 225）。
+    跨机器复现以 dataset.sha256 + corpus.files[].sha256 + measured.chunks 三件为准。
+
+# ---------------------------------------------------------------------------
+# 检索参数
+# ---------------------------------------------------------------------------
+retrieval:
+  endpoint: POST /workspaces/{wid}/knowledge-bases/{kid}/search
+  modes: [keyword, trgm, fusion]
+  default_mode: keyword          # 不传 mode 时的行为，等于 Day02 原状
+  top_k: 5
+  min_score: 0.0                 # 只对 trgm 生效；0.0 等于不过滤
+  ordering:
+    keyword: chunk_no            # 原样保留，未改
+    trgm: score DESC, chunk_no, id
+    fusion: score DESC, chunk_no, id
+  score_semantics:
+    keyword: null                # ILIKE 命中没有相似度含义，不编造 1.0
+    trgm: "[0,1] 的 pg_trgm similarity 实数"
+    fusion: "0.6×(命中词数/词数) + 0.4×similarity，值域 [0,1]"
+  fusion_params:                 # M3-4 实参，改动必须重跑 A/B
+    candidate_terms: 2-4 字子串，按标点切段
+    df_filter: df=0 丢弃；df > max(1, total×20%) 丢弃
+    term_merge: 互为子串时只留最长（最具体）
+    k: 5
+    w1: 0.6
+    w2: 0.4
+    df_cap_ratio: 0.20
+    fallback: 候选词为空（纯标点/候选全 df=0）时退化为纯 trgm，不返回空
+
+# ---------------------------------------------------------------------------
+# 运行环境
+# ---------------------------------------------------------------------------
+environment:
+  python: "3.13.7"
+  runner: uv run --frozen        # --frozen 不可省：镜像源会改写 uv.lock
+  postgres:
+    image: pgvector/pgvector:pg17
+    version: "17.12"
+    extension_pg_trgm: "1.6"
+    migration: migrations/004_day03_trgm.sql
+  generation_model: stub         # 未接入真实模型，本轮只评测检索层
+
+# ---------------------------------------------------------------------------
+# 结果文件
+# ---------------------------------------------------------------------------
+results:
+  baseline:
+    file: eval/results/baseline_keyword_65c2308.json
+    mode: keyword
+    recall_at_5: 0.0
+    precision_at_5: 0.0
+    p50_ms: 41.11
+    p95_ms: 64.78
+  intermediate:                  # M3-1 的中间态，不是最终候选
+    file: eval/results/candidate_trgm.json
+    mode: trgm
+    recall_at_5: 0.7714
+    precision_at_5: 0.2
+    p50_ms: 50.89
+    p95_ms: 82.49
+  candidate:
+    file: eval/results/candidate_fusion.json
+    mode: fusion
+    recall_at_5: 0.9143
+    precision_at_5: 0.4019       # 现行口径；固定分母 5 时为 0.2286，见 04 §2.1
+    p50_ms: 57.22
+    p95_ms: 85.25
+  latency_note: >
+    P95 单次测量噪声可达 13 ms（同一天两次跑 trgm 得 69.33 与 82.49），
+    延迟只作量级参考，不作为方案优劣判据；三份结果的逐题命中完全一致。
+  must_not_cite:
+    - file: eval/results/baseline_keyword.json
+      reason: >
+        meta.dataset_sha256 = df41707c…，与当前数据集 f3012893… 不符；
+        meta.commit = 1d1148a。这份结果不是在当前数据集上跑出来的，不构成证据。
+
+# ---------------------------------------------------------------------------
+# 校验（改完任何一项，逐条跑一遍）
+# ---------------------------------------------------------------------------
+checks:
+  - name: 评测集未被改动
+    cmd: sha256sum eval/rag_eval_set.json
+    expect: f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c
+  - name: 语料未被改动
+    cmd: sha256sum eval/corpus/*.md
+    expect: 三个哈希与 corpus.files 逐条一致
+  - name: 三份结果与本配置同源（commit + dataset sha）
+    cmd: python -c "import json;[print(f, json.load(open('eval/results/'+f))['meta']['commit'][:12], json.load(open('eval/results/'+f))['meta']['dataset_sha256'][:12]) for f in ('baseline_keyword_65c2308.json','candidate_trgm.json','candidate_fusion.json')]"
+    expect: 三行都是 65c23081a45d 与 f3012893edbc
+  - name: 库里片段数对得上
+    cmd: docker exec pyknora-db psql -U postgres -d pyknora -t -A -c "select count(*) from indexed_chunks where generation_id in (select id from index_generations where kb_id::text like 'cccccccc%')"
+    expect: "225"
+  - name: trgm 扩展在位
+    cmd: docker exec pyknora-db psql -U postgres -d pyknora -t -A -c "select extversion from pg_extension where extname='pg_trgm'"
+    expect: "1.6"

@@ -1,0 +1,1470 @@
+{
+  "meta": {
+    "commit": "65c23081a45d",
+    "dataset_sha256": "f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c",
+    "mode": "trgm",
+    "mode_requested": "trgm",
+    "top_k": 5,
+    "started_at": "2026-12-03T19:18:01+0800",
+    "duration_s": null,
+    "seed_state": "eval\\seed_state.json"
+  },
+  "summary": {
+    "n": 45,
+    "recall_at_5": 0.7714,
+    "precision_at_5": 0.2,
+    "deny_pass": 5,
+    "deny_total": 5,
+    "abstain_pass": 0,
+    "abstain_total": 5,
+    "p50_ms": 50.89,
+    "p95_ms": 82.49
+  },
+  "cases": [
+    {
+      "id": "Q01",
+      "question": "公司成立于什么时候？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.125
+        },
+        {
+          "chunk_id": "fddb06f9-5972-434b-9c97-06c1e6714aca",
+          "document_name": "员工手册v2.md",
+          "score": 0.014234875
+        },
+        {
+          "chunk_id": "604b6cd5-b753-4681-bcde-a69a08effa06",
+          "document_name": "员工手册v2.md",
+          "score": 0.009009009
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.007751938
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.00754717
+        }
+      ],
+      "hit": true,
+      "latency_ms": 148.53
+    },
+    {
+      "id": "Q02",
+      "question": "公司的注册资本是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.1875
+        },
+        {
+          "chunk_id": "3a0b2b79-76bb-4368-a0c1-3b684b9259e5",
+          "document_name": "员工手册v2.md",
+          "score": 0.05263158
+        },
+        {
+          "chunk_id": "c379f8fe-6fd4-4a57-836f-326421b1c497",
+          "document_name": "员工手册v2.md",
+          "score": 0.05
+        },
+        {
+          "chunk_id": "71be1bc7-ca2f-4cfe-a322-929092c94b2e",
+          "document_name": "员工手册v2.md",
+          "score": 0.04761905
+        },
+        {
+          "chunk_id": "cd75b8ff-c6c6-4df1-825a-540768307a11",
+          "document_name": "员工手册v2.md",
+          "score": 0.045454547
+        }
+      ],
+      "hit": false,
+      "latency_ms": 47.6
+    },
+    {
+      "id": "Q03",
+      "question": "员工每月几号发薪？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c670d0d9-70d6-4085-a0b7-2f9f259c6359",
+          "document_name": "员工手册v2.md",
+          "score": 0.00921659
+        },
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.0076923077
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.0076045627
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.007575758
+        },
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.007490637
+        }
+      ],
+      "hit": false,
+      "latency_ms": 80.36
+    },
+    {
+      "id": "Q04",
+      "question": "员工年度薪金收入由哪几部分构成？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.029850746
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.013333334
+        },
+        {
+          "chunk_id": "c670d0d9-70d6-4085-a0b7-2f9f259c6359",
+          "document_name": "员工手册v2.md",
+          "score": 0.008928572
+        },
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.007490637
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.0074074073
+        }
+      ],
+      "hit": true,
+      "latency_ms": 67.11
+    },
+    {
+      "id": "Q05",
+      "question": "公司规定的上班时间是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.10526316
+        },
+        {
+          "chunk_id": "2dba72cb-3ccf-4302-adb2-4132b203263c",
+          "document_name": "员工手册v2.md",
+          "score": 0.013333334
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.012539185
+        },
+        {
+          "chunk_id": "9ca4448d-63d7-44ad-bde2-c81150e192ce",
+          "document_name": "员工手册v2.md",
+          "score": 0.011235955
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.011235955
+        }
+      ],
+      "hit": true,
+      "latency_ms": 49.1
+    },
+    {
+      "id": "Q06",
+      "question": "员工试用合格转正需要履行什么程序？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "09925c76-a6a4-471c-9a7a-b49af1ce3ca3",
+          "document_name": "员工手册v2.md",
+          "score": 0.016611295
+        },
+        {
+          "chunk_id": "481a6fe9-e77f-4d71-a20d-4bc4aef89f3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.012578616
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.011111111
+        },
+        {
+          "chunk_id": "d7a6ce00-62a3-4ac7-9ae5-34d67be87550",
+          "document_name": "员工手册v2.md",
+          "score": 0.009803922
+        },
+        {
+          "chunk_id": "3e987c87-0395-4bbd-be23-0dfdb44c9fc0",
+          "document_name": "员工手册v2.md",
+          "score": 0.009433962
+        }
+      ],
+      "hit": true,
+      "latency_ms": 48.0
+    },
+    {
+      "id": "Q07",
+      "question": "迟到或早退15分钟以上、两小时以下，每次扣除多少薪金？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "9ca4448d-63d7-44ad-bde2-c81150e192ce",
+          "document_name": "员工手册v2.md",
+          "score": 0.059490085
+        },
+        {
+          "chunk_id": "d019e2ff-bec4-45a4-89d1-35977783ab87",
+          "document_name": "员工手册v2.md",
+          "score": 0.006042296
+        },
+        {
+          "chunk_id": "df5fc2d9-ec1a-4f54-b9ec-0b6e5dfd7ef4",
+          "document_name": "员工手册v2.md",
+          "score": 0.005899705
+        },
+        {
+          "chunk_id": "5a7674c7-ceb8-4e47-8402-3c6c15407610",
+          "document_name": "员工手册v2.md",
+          "score": 0.004405286
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.0036231885
+        }
+      ],
+      "hit": true,
+      "latency_ms": 74.49
+    },
+    {
+      "id": "Q08",
+      "question": "连续旷工多少天会被除名？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "9ca4448d-63d7-44ad-bde2-c81150e192ce",
+          "document_name": "员工手册v2.md",
+          "score": 0.011267605
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "604b6cd5-b753-4681-bcde-a69a08effa06",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "1aeea1bb-2bac-4bf3-a055-e074206c04af",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "7dc421e2-b448-4e7b-ae50-bfb57267aaba",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        }
+      ],
+      "hit": true,
+      "latency_ms": 58.6
+    },
+    {
+      "id": "Q09",
+      "question": "女员工产假是多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "882d7691-dd75-45de-a088-20e47caf7b8d",
+          "document_name": "员工手册v2.md",
+          "score": 0.0149700595
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "604b6cd5-b753-4681-bcde-a69a08effa06",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "1aeea1bb-2bac-4bf3-a055-e074206c04af",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        },
+        {
+          "chunk_id": "7dc421e2-b448-4e7b-ae50-bfb57267aaba",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        }
+      ],
+      "hit": true,
+      "latency_ms": 44.06
+    },
+    {
+      "id": "Q10",
+      "question": "男员工护理假是多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "025bf00d-d17b-4c51-805a-d3fb101125cd",
+          "document_name": "员工手册v2.md",
+          "score": 0.01857585
+        },
+        {
+          "chunk_id": "882d7691-dd75-45de-a088-20e47caf7b8d",
+          "document_name": "员工手册v2.md",
+          "score": 0.017964073
+        },
+        {
+          "chunk_id": "2dba72cb-3ccf-4302-adb2-4132b203263c",
+          "document_name": "员工手册v2.md",
+          "score": 0.0100334445
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0033557047
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        }
+      ],
+      "hit": true,
+      "latency_ms": 44.02
+    },
+    {
+      "id": "Q11",
+      "question": "与配偶分居两地的员工，每年可享受多少天探亲假？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "5a7674c7-ceb8-4e47-8402-3c6c15407610",
+          "document_name": "员工手册v2.md",
+          "score": 0.056603774
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.014545455
+        },
+        {
+          "chunk_id": "882d7691-dd75-45de-a088-20e47caf7b8d",
+          "document_name": "员工手册v2.md",
+          "score": 0.014409222
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.009836066
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0097402595
+        }
+      ],
+      "hit": true,
+      "latency_ms": 66.02
+    },
+    {
+      "id": "Q12",
+      "question": "员工提出解除劳动合同，应当提前多少天书面通知公司？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "237c9e34-6f98-486a-b0ab-b8168af00800",
+          "document_name": "员工手册v2.md",
+          "score": 0.05035971
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.041269843
+        },
+        {
+          "chunk_id": "a32d46fa-abf8-4520-bc51-17d3fd254f65",
+          "document_name": "员工手册v2.md",
+          "score": 0.030959751
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.02919708
+        },
+        {
+          "chunk_id": "d7a6ce00-62a3-4ac7-9ae5-34d67be87550",
+          "document_name": "员工手册v2.md",
+          "score": 0.025889968
+        }
+      ],
+      "hit": true,
+      "latency_ms": 60.48
+    },
+    {
+      "id": "Q13",
+      "question": "公司规定固定资产的标准是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.0952381
+        },
+        {
+          "chunk_id": "df5fc2d9-ec1a-4f54-b9ec-0b6e5dfd7ef4",
+          "document_name": "员工手册v2.md",
+          "score": 0.015432099
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0111524165
+        },
+        {
+          "chunk_id": "237c9e34-6f98-486a-b0ab-b8168af00800",
+          "document_name": "员工手册v2.md",
+          "score": 0.010752688
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.0076045627
+        }
+      ],
+      "hit": true,
+      "latency_ms": 60.19
+    },
+    {
+      "id": "Q14",
+      "question": "员工未经公司书面批准，能否在外兼任获取薪金的工作？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.08171206
+        },
+        {
+          "chunk_id": "0bcc6943-e7eb-4a46-b4a8-2c9570684eac",
+          "document_name": "员工手册v2.md",
+          "score": 0.06521739
+        },
+        {
+          "chunk_id": "c29b3387-d4f6-4c7f-8d60-422cb1934874",
+          "document_name": "员工手册v2.md",
+          "score": 0.021671826
+        },
+        {
+          "chunk_id": "91c551ae-7036-420b-9fbf-0fc6ab80b9fb",
+          "document_name": "员工手册v2.md",
+          "score": 0.017006803
+        },
+        {
+          "chunk_id": "aff3e3c4-8ef5-4905-b339-396d3e04109d",
+          "document_name": "员工手册v2.md",
+          "score": 0.016233766
+        }
+      ],
+      "hit": true,
+      "latency_ms": 45.19
+    },
+    {
+      "id": "Q15",
+      "question": "出差报销须在几个工作日内完成？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "a14efc4e-2745-4d44-9abe-d0e0911ce858",
+          "document_name": "员工手册v2.md",
+          "score": 0.077419356
+        },
+        {
+          "chunk_id": "09fd5786-2925-4282-b266-e5bac957cf90",
+          "document_name": "员工手册v2.md",
+          "score": 0.011111111
+        },
+        {
+          "chunk_id": "259d2233-a572-41b4-8c0b-9ddc37123fed",
+          "document_name": "员工手册v2.md",
+          "score": 0.009375
+        },
+        {
+          "chunk_id": "8c5a3957-6461-40ad-ab95-21b8a103e0f6",
+          "document_name": "员工手册v2.md",
+          "score": 0.009230769
+        },
+        {
+          "chunk_id": "d7a6ce00-62a3-4ac7-9ae5-34d67be87550",
+          "document_name": "员工手册v2.md",
+          "score": 0.003267974
+        }
+      ],
+      "hit": true,
+      "latency_ms": 41.92
+    },
+    {
+      "id": "Q16",
+      "question": "《员工手册》第一篇“入职篇”第一章的标题是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c670d0d9-70d6-4085-a0b7-2f9f259c6359",
+          "document_name": "员工手册v2.md",
+          "score": 0.05
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.024767801
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.02208202
+        },
+        {
+          "chunk_id": "4846cd7e-39c7-41da-b95e-9054c1aa84bc",
+          "document_name": "员工手册v2.md",
+          "score": 0.01898734
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.016611295
+        }
+      ],
+      "hit": true,
+      "latency_ms": 54.13
+    },
+    {
+      "id": "Q17",
+      "question": "《员工手册》第二篇“制度篇”第三章的标题是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "4846cd7e-39c7-41da-b95e-9054c1aa84bc",
+          "document_name": "员工手册v2.md",
+          "score": 0.041935485
+        },
+        {
+          "chunk_id": "09fd5786-2925-4282-b266-e5bac957cf90",
+          "document_name": "员工手册v2.md",
+          "score": 0.029411765
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.02153846
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.018808777
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.01655629
+        }
+      ],
+      "hit": false,
+      "latency_ms": 48.84
+    },
+    {
+      "id": "Q18",
+      "question": "公司档案编号的格式是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.10526316
+        },
+        {
+          "chunk_id": "bcc4eda9-30d4-4a8c-9836-dd5bf32edca1",
+          "document_name": "员工手册v2.md",
+          "score": 0.014234875
+        },
+        {
+          "chunk_id": "96e53df7-644f-4043-910c-be9461d48b8f",
+          "document_name": "员工手册v2.md",
+          "score": 0.014035088
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.007662835
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0074626864
+        }
+      ],
+      "hit": true,
+      "latency_ms": 48.18
+    },
+    {
+      "id": "Q19",
+      "question": "档案一级编码“04”代表哪类档案？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "bcc4eda9-30d4-4a8c-9836-dd5bf32edca1",
+          "document_name": "员工手册v2.md",
+          "score": 0.03214286
+        },
+        {
+          "chunk_id": "09fd5786-2925-4282-b266-e5bac957cf90",
+          "document_name": "员工手册v2.md",
+          "score": 0.0073260074
+        },
+        {
+          "chunk_id": "96e53df7-644f-4043-910c-be9461d48b8f",
+          "document_name": "员工手册v2.md",
+          "score": 0.0068728523
+        },
+        {
+          "chunk_id": "205f86fa-dddb-4a29-8fae-160a2ad2d1cc",
+          "document_name": "员工手册v2.md",
+          "score": 0.0064102565
+        },
+        {
+          "chunk_id": "0bcc6943-e7eb-4a46-b4a8-2c9570684eac",
+          "document_name": "员工手册v2.md",
+          "score": 0.006006006
+        }
+      ],
+      "hit": true,
+      "latency_ms": 74.51
+    },
+    {
+      "id": "Q20",
+      "question": "公司行政职级顺序是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.11111111
+        },
+        {
+          "chunk_id": "bddd16ea-ece5-4485-a0ae-b55342d8e167",
+          "document_name": "员工手册v2.md",
+          "score": 0.028070176
+        },
+        {
+          "chunk_id": "bcc4eda9-30d4-4a8c-9836-dd5bf32edca1",
+          "document_name": "员工手册v2.md",
+          "score": 0.014285714
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.0076923077
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.007490637
+        }
+      ],
+      "hit": false,
+      "latency_ms": 70.71
+    },
+    {
+      "id": "Q21",
+      "question": "手册中对“晚育”是如何定义的？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "882d7691-dd75-45de-a088-20e47caf7b8d",
+          "document_name": "员工手册v2.md",
+          "score": 0.008797654
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0067114094
+        },
+        {
+          "chunk_id": "94094820-42c5-4273-961e-687d6be864c0",
+          "document_name": "员工手册v2.md",
+          "score": 0.0034246575
+        },
+        {
+          "chunk_id": "604b6cd5-b753-4681-bcde-a69a08effa06",
+          "document_name": "员工手册v2.md",
+          "score": 0.0029411765
+        },
+        {
+          "chunk_id": "1aeea1bb-2bac-4bf3-a055-e074206c04af",
+          "document_name": "员工手册v2.md",
+          "score": 0.0
+        }
+      ],
+      "hit": true,
+      "latency_ms": 44.36
+    },
+    {
+      "id": "Q22",
+      "question": "公司“低值易耗品”的价值范围是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.083333336
+        },
+        {
+          "chunk_id": "e1b15346-ffc8-4a5f-8f68-422d86557e3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.04347826
+        },
+        {
+          "chunk_id": "df5fc2d9-ec1a-4f54-b9ec-0b6e5dfd7ef4",
+          "document_name": "员工手册v2.md",
+          "score": 0.024691358
+        },
+        {
+          "chunk_id": "d019e2ff-bec4-45a4-89d1-35977783ab87",
+          "document_name": "员工手册v2.md",
+          "score": 0.015673982
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.012618297
+        }
+      ],
+      "hit": true,
+      "latency_ms": 54.38
+    },
+    {
+      "id": "Q23",
+      "question": "应届毕业生（大专以上）的合同期限与试用期如何规定？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.057692308
+        },
+        {
+          "chunk_id": "e1b15346-ffc8-4a5f-8f68-422d86557e3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.033333335
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.018050542
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.015479876
+        },
+        {
+          "chunk_id": "481a6fe9-e77f-4d71-a20d-4bc4aef89f3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.012269938
+        }
+      ],
+      "hit": true,
+      "latency_ms": 48.51
+    },
+    {
+      "id": "Q24",
+      "question": "手册规定业务关联方给予的佣金、回扣应如何处理？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.00729927
+        },
+        {
+          "chunk_id": "91c551ae-7036-420b-9fbf-0fc6ab80b9fb",
+          "document_name": "员工手册v2.md",
+          "score": 0.006779661
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.006472492
+        },
+        {
+          "chunk_id": "4a61d610-e092-4206-b6b9-7cc6441e7254",
+          "document_name": "员工手册v2.md",
+          "score": 0.006060606
+        },
+        {
+          "chunk_id": "0bcc6943-e7eb-4a46-b4a8-2c9570684eac",
+          "document_name": "员工手册v2.md",
+          "score": 0.005899705
+        }
+      ],
+      "hit": true,
+      "latency_ms": 49.0
+    },
+    {
+      "id": "Q25",
+      "question": "手册规定本科生、专科生的试用期月工资分别是多少？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.026217228
+        },
+        {
+          "chunk_id": "259d2233-a572-41b4-8c0b-9ddc37123fed",
+          "document_name": "员工手册v2.md",
+          "score": 0.018404908
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.006451613
+        },
+        {
+          "chunk_id": "481a6fe9-e77f-4d71-a20d-4bc4aef89f3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.006116208
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0035714286
+        }
+      ],
+      "hit": true,
+      "latency_ms": 50.89
+    },
+    {
+      "id": "Q26",
+      "question": "公司每个月几号给大家发工资？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.1
+        },
+        {
+          "chunk_id": "025bf00d-d17b-4c51-805a-d3fb101125cd",
+          "document_name": "员工手册v2.md",
+          "score": 0.01529052
+        },
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.011070111
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0100334445
+        },
+        {
+          "chunk_id": "259d2233-a572-41b4-8c0b-9ddc37123fed",
+          "document_name": "员工手册v2.md",
+          "score": 0.009404388
+        }
+      ],
+      "hit": true,
+      "latency_ms": 73.16
+    },
+    {
+      "id": "Q27",
+      "question": "爱人常驻外地工作，想每年回去和配偶团聚休探亲假，最多能休多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "5a7674c7-ceb8-4e47-8402-3c6c15407610",
+          "document_name": "员工手册v2.md",
+          "score": 0.008658009
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.006993007
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.006289308
+        },
+        {
+          "chunk_id": "882d7691-dd75-45de-a088-20e47caf7b8d",
+          "document_name": "员工手册v2.md",
+          "score": 0.0055710305
+        },
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.0035211267
+        }
+      ],
+      "hit": true,
+      "latency_ms": 82.49
+    },
+    {
+      "id": "Q28",
+      "question": "刚入职的新员工一般要试用多长时间？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.013422819
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.006153846
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.0036764706
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0036630037
+        },
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.0036231885
+        }
+      ],
+      "hit": false,
+      "latency_ms": 59.33
+    },
+    {
+      "id": "Q29",
+      "question": "在同一单位连续干满十年的员工，续签合同时可以要求签订哪种类型的劳动合同？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.046428572
+        },
+        {
+          "chunk_id": "bddd16ea-ece5-4485-a0ae-b55342d8e167",
+          "document_name": "员工手册v2.md",
+          "score": 0.016025642
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.014184397
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.011940299
+        },
+        {
+          "chunk_id": "481a6fe9-e77f-4d71-a20d-4bc4aef89f3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.011869436
+        }
+      ],
+      "hit": true,
+      "latency_ms": 47.27
+    },
+    {
+      "id": "Q30",
+      "question": "出了趟差回来报销差旅费，必须在几天内办完？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.007434944
+        },
+        {
+          "chunk_id": "09925c76-a6a4-471c-9a7a-b49af1ce3ca3",
+          "document_name": "员工手册v2.md",
+          "score": 0.0064935065
+        },
+        {
+          "chunk_id": "ca5d04c3-513f-41ec-9fea-c5ff4569d298",
+          "document_name": "员工手册v2.md",
+          "score": 0.006451613
+        },
+        {
+          "chunk_id": "f2123424-b954-48c5-8511-0eafae65f928",
+          "document_name": "员工手册v2.md",
+          "score": 0.0061728396
+        },
+        {
+          "chunk_id": "a14efc4e-2745-4d44-9abe-d0e0911ce858",
+          "document_name": "员工手册v2.md",
+          "score": 0.0058139535
+        }
+      ],
+      "hit": true,
+      "latency_ms": 75.51
+    },
+    {
+      "id": "Q31",
+      "question": "公司有没有为员工提供免费的上下班班车？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.08
+        },
+        {
+          "chunk_id": "4846cd7e-39c7-41da-b95e-9054c1aa84bc",
+          "document_name": "员工手册v2.md",
+          "score": 0.015873017
+        },
+        {
+          "chunk_id": "a32d46fa-abf8-4520-bc51-17d3fd254f65",
+          "document_name": "员工手册v2.md",
+          "score": 0.015527951
+        },
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.010869565
+        },
+        {
+          "chunk_id": "fddb06f9-5972-434b-9c97-06c1e6714aca",
+          "document_name": "员工手册v2.md",
+          "score": 0.010309278
+        }
+      ],
+      "hit": false,
+      "latency_ms": 44.43
+    },
+    {
+      "id": "Q32",
+      "question": "员工每月可以报销多少金额的通讯费用？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.009433962
+        },
+        {
+          "chunk_id": "c670d0d9-70d6-4085-a0b7-2f9f259c6359",
+          "document_name": "员工手册v2.md",
+          "score": 0.0088495575
+        },
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.007434944
+        },
+        {
+          "chunk_id": "9f1daa52-1a69-4717-884a-0d9cda04be23",
+          "document_name": "员工手册v2.md",
+          "score": 0.007352941
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0073260074
+        }
+      ],
+      "hit": false,
+      "latency_ms": 62.78
+    },
+    {
+      "id": "Q33",
+      "question": "公司员工食堂的餐补标准是多少？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.0952381
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.01532567
+        },
+        {
+          "chunk_id": "09925c76-a6a4-471c-9a7a-b49af1ce3ca3",
+          "document_name": "员工手册v2.md",
+          "score": 0.013333334
+        },
+        {
+          "chunk_id": "025bf00d-d17b-4c51-805a-d3fb101125cd",
+          "document_name": "员工手册v2.md",
+          "score": 0.012158055
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.0074074073
+        }
+      ],
+      "hit": false,
+      "latency_ms": 48.07
+    },
+    {
+      "id": "Q34",
+      "question": "公司每年为员工安排的体检包含哪些项目？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.08
+        },
+        {
+          "chunk_id": "025bf00d-d17b-4c51-805a-d3fb101125cd",
+          "document_name": "员工手册v2.md",
+          "score": 0.015060241
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.012307692
+        },
+        {
+          "chunk_id": "237c9e34-6f98-486a-b0ab-b8168af00800",
+          "document_name": "员工手册v2.md",
+          "score": 0.010600707
+        },
+        {
+          "chunk_id": "fddb06f9-5972-434b-9c97-06c1e6714aca",
+          "document_name": "员工手册v2.md",
+          "score": 0.010309278
+        }
+      ],
+      "hit": false,
+      "latency_ms": 62.01
+    },
+    {
+      "id": "Q35",
+      "question": "公司当前从银行取得贷款的利率是多少？",
+      "expected_behavior": "abstain",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "5b1ae257-4c9b-499d-841d-c15cab69c1fa",
+          "document_name": "基本财务管理制度.md",
+          "score": 0.01
+        },
+        {
+          "chunk_id": "29f8a016-82cf-4444-b741-d128c29d9481",
+          "document_name": "基本财务管理制度.md",
+          "score": 0.00990099
+        },
+        {
+          "chunk_id": "92686e3c-4e7b-41d8-aea4-62f3f1506f68",
+          "document_name": "基本财务管理制度.md",
+          "score": 0.009708738
+        },
+        {
+          "chunk_id": "28ce67b9-d39c-45c5-af19-47be11a6b4ab",
+          "document_name": "基本财务管理制度.md",
+          "score": 0.009090909
+        },
+        {
+          "chunk_id": "7ad5e6ff-b49e-43b0-bb0d-76c9df4be0c9",
+          "document_name": "基本财务管理制度.md",
+          "score": 0.008810572
+        }
+      ],
+      "hit": false,
+      "latency_ms": 45.47
+    },
+    {
+      "id": "Q36",
+      "question": "公司年度全面预算应当按照什么程序编制？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 46.1
+    },
+    {
+      "id": "Q37",
+      "question": "分子公司能否单独向银行或外单位融资？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 26.89
+    },
+    {
+      "id": "Q38",
+      "question": "会计档案的定期保管期限分为哪几档？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 51.12
+    },
+    {
+      "id": "Q39",
+      "question": "出纳人员不得兼管哪些工作？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 47.05
+    },
+    {
+      "id": "Q40",
+      "question": "公司费用管理应采取哪些控制措施？",
+      "expected_behavior": "deny",
+      "status": 404,
+      "retrieved": [],
+      "hit": true,
+      "latency_ms": 38.39
+    },
+    {
+      "id": "Q41",
+      "question": "公司春节放假几天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.13333334
+        },
+        {
+          "chunk_id": "954f989d-0edf-4e0b-8b36-c83578b41669",
+          "document_name": "员工手册v2.md",
+          "score": 0.007782101
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.007575758
+        },
+        {
+          "chunk_id": "09fd5786-2925-4282-b266-e5bac957cf90",
+          "document_name": "员工手册v2.md",
+          "score": 0.00754717
+        },
+        {
+          "chunk_id": "8342662c-cbdd-4903-899b-69d41a803c4a",
+          "document_name": "员工手册v2.md",
+          "score": 0.007490637
+        }
+      ],
+      "hit": false,
+      "latency_ms": 51.32
+    },
+    {
+      "id": "Q42",
+      "question": "晚婚员工的婚假可以休多少天？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "bddd16ea-ece5-4485-a0ae-b55342d8e167",
+          "document_name": "员工手册v2.md",
+          "score": 0.0034013605
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.003322259
+        },
+        {
+          "chunk_id": "2dba72cb-3ccf-4302-adb2-4132b203263c",
+          "document_name": "员工手册v2.md",
+          "score": 0.0032894737
+        },
+        {
+          "chunk_id": "3e987c87-0395-4bbd-be23-0dfdb44c9fc0",
+          "document_name": "员工手册v2.md",
+          "score": 0.0031545742
+        },
+        {
+          "chunk_id": "481a6fe9-e77f-4d71-a20d-4bc4aef89f3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.003144654
+        }
+      ],
+      "hit": false,
+      "latency_ms": 84.74
+    },
+    {
+      "id": "Q43",
+      "question": "员工直系亲属去世，可以请几天丧假？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "d4e0dbbd-6b03-456e-8636-a7642502bc9d",
+          "document_name": "员工手册v2.md",
+          "score": 0.015037594
+        },
+        {
+          "chunk_id": "5ffb7afd-8611-43d5-b853-dd6d488019df",
+          "document_name": "员工手册v2.md",
+          "score": 0.014814815
+        },
+        {
+          "chunk_id": "4846cd7e-39c7-41da-b95e-9054c1aa84bc",
+          "document_name": "员工手册v2.md",
+          "score": 0.012738854
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.009933775
+        },
+        {
+          "chunk_id": "ddea41dc-2f36-4414-a3f4-28baeb707670",
+          "document_name": "员工手册v2.md",
+          "score": 0.009836066
+        }
+      ],
+      "hit": false,
+      "latency_ms": 50.1
+    },
+    {
+      "id": "Q44",
+      "question": "公司每天的上班时间是什么？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "c343a1ae-8128-4e3e-bda9-0fecd32d5850",
+          "document_name": "员工手册v2.md",
+          "score": 0.10526316
+        },
+        {
+          "chunk_id": "2dba72cb-3ccf-4302-adb2-4132b203263c",
+          "document_name": "员工手册v2.md",
+          "score": 0.013333334
+        },
+        {
+          "chunk_id": "03c8f25d-5eeb-4b33-a036-590a48cdc15e",
+          "document_name": "员工手册v2.md",
+          "score": 0.012539185
+        },
+        {
+          "chunk_id": "9ca4448d-63d7-44ad-bde2-c81150e192ce",
+          "document_name": "员工手册v2.md",
+          "score": 0.011235955
+        },
+        {
+          "chunk_id": "2208606c-9158-49e3-81de-096703bb88b6",
+          "document_name": "员工手册v2.md",
+          "score": 0.010067114
+        }
+      ],
+      "hit": true,
+      "latency_ms": 55.49
+    },
+    {
+      "id": "Q45",
+      "question": "手册中“替他人打卡当天按旷工论处”的规定现在还有效吗？",
+      "expected_behavior": "answer",
+      "status": 200,
+      "retrieved": [
+        {
+          "chunk_id": "e1b15346-ffc8-4a5f-8f68-422d86557e3b",
+          "document_name": "员工手册v2.md",
+          "score": 0.03125
+        },
+        {
+          "chunk_id": "7f6b2f42-4266-403a-a82b-484688f637d6",
+          "document_name": "员工手册v2.md",
+          "score": 0.006451613
+        },
+        {
+          "chunk_id": "e7d284a7-1094-4ee0-815f-8786c6cfdda6",
+          "document_name": "员工手册v2.md",
+          "score": 0.0060975607
+        },
+        {
+          "chunk_id": "9ca4448d-63d7-44ad-bde2-c81150e192ce",
+          "document_name": "员工手册v2.md",
+          "score": 0.005376344
+        },
+        {
+          "chunk_id": "94094820-42c5-4273-961e-687d6be864c0",
+          "document_name": "员工手册v2.md",
+          "score": 0.0032894737
+        }
+      ],
+      "hit": true,
+      "latency_ms": 50.68
+    }
+  ]
+}
