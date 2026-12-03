@@ -59,6 +59,31 @@ _DATE_RE = re.compile(
 _AMOUNT_HINTS = ("多少", "金额", "上限", "补贴", "报销", "费用", "标准", "封顶", "几元")
 _DATE_HINTS = ("几号", "哪天", "什么时候", "日期", "时间", "几点", "多久", "何时")
 
+# 存在性问句（"有没有/是否/…吗"）：问的是"有没有这件事"，不是"数字是多少"。
+# 证据只"提到"这个主题（如"搭乘班车等，可咨询入职引导人"）并不构成
+# "公司提供免费班车"的证据——这就是 05-失败样本记录里的 FS-03（Q31）。
+_EXISTENCE_HINTS = ("有没有", "有无", "是否", "能否", "可不可以", "是不是", "对不对")
+# 证据里出现这些肯定谓词，才认为它在"断言存在/提供"，而不只是提及。
+# 注意：故意不收"可以/可"——"可咨询入职引导人"这类句式不是承诺。
+_AFFIRMATIVE_MARKERS = (
+    "提供",
+    "免费",
+    "享有",
+    "享受",
+    "允许",
+    "支持",
+    "包含",
+    "属于",
+    "发放",
+    "报销",
+    "补贴",
+    "赠送",
+    "配备",
+    "设有",
+    "保障",
+    "安排",
+)
+
 
 @dataclass(frozen=True)
 class EvidenceDecision:
@@ -139,6 +164,19 @@ def _has_date(text: str) -> bool:
     return _DATE_RE.search(text) is not None
 
 
+def _asks_existence(question: str) -> bool:
+    """问句是不是"有没有/是否…吗"这类存在性问句。"""
+    text = (question or "").strip()
+    if any(hint in text for hint in _EXISTENCE_HINTS):
+        return True
+    return text.rstrip("？?。.！! ").endswith("吗")
+
+
+def _has_affirmative(text: str) -> bool:
+    """证据里有没有"提供/免费/享有"这类肯定谓词（只提及不算）。"""
+    return any(marker in text for marker in _AFFIRMATIVE_MARKERS)
+
+
 # ---------------------------------------------------------------- 门控
 
 
@@ -156,9 +194,11 @@ def gate(
     3. 问句点名了数字，证据里找不到 → `MISSING_KEY_FACT`
     4. 问句点名多个数字，但它们只分散在不同片段里 → `VERSION_CONFLICT`
     5. 问的是金额/日期，证据里没有对应形态 → `MISSING_KEY_FACT`
-    6. 其余 → `EVIDENCE_OK`
+    6. 是存在性问句，但证据只有"提及"、没有"提供/免费/享有"这类肯定谓词
+       → `MISSING_KEY_FACT`（05 的 FS-03 / Q31）
+    7. 其余 → `EVIDENCE_OK`
 
-    已知缺口：第 6 步不判断「证据讲的是不是同一个对象」。语义判别器接入点就在这里。
+    已知缺口：第 7 步不判断「证据讲的是不是同一个对象」。语义判别器接入点就在这里。
     """
     hits = list(hits)
     if not hits:
@@ -186,6 +226,13 @@ def gate(
     if _expects_amount(question) and not any(_has_number(text) for text in texts):
         return EvidenceDecision(INSUFFICIENT, "MISSING_KEY_FACT")
     if _expects_date(question) and not any(_has_date(text) for text in texts):
+        return EvidenceDecision(INSUFFICIENT, "MISSING_KEY_FACT")
+
+    # 存在性问句：证据必须出现肯定谓词，否则只是"提到了这个主题"，
+    # 不能据此回答"有/提供/免费"（05-失败样本记录 FS-03 / Q31）。
+    # 这是启发式：会把"员工可搭乘班车"这类没有肯定谓词的合法证据也拒掉，
+    # 属保守误拒，待语义判别器（G-1）上线后替换。
+    if _asks_existence(question) and not any(_has_affirmative(text) for text in texts):
         return EvidenceDecision(INSUFFICIENT, "MISSING_KEY_FACT")
 
     supporting = tuple(

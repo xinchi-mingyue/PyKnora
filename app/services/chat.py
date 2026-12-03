@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 
 from psycopg import Connection
@@ -23,9 +24,24 @@ from app.services.chat_gateway import ABSTAIN_MESSAGE, ChatGateway, get_gateway
 
 _TOP_K = 5
 
+# 问答链路的检索模式（M3-1）：keyword（默认，Day02 行为）/ trgm / fusion。
+# ⚠️ 证据分数阈值 EVIDENCE_MIN_SCORE 与模式绑定：keyword 没有分数、trgm 在
+# [0, 0.19]、fusion 在 [0.12, 0.63]。换模式必须重新校准（见 06 §4.2）。
+_MODE_ENV = "CHAT_RETRIEVAL_MODE"
+_MODES = ("keyword", "trgm", "fusion")
 
-def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
+
+def retrieval_mode() -> str:
+    """问答链路使用的检索模式；未配置或非法值一律回退 keyword（保持旧行为）。"""
+    mode = (os.environ.get(_MODE_ENV) or "keyword").strip().lower()
+    return mode if mode in _MODES else "keyword"
+
+
+def _retrieve(
+    conn: Connection, kb_ids: list[str], query: str, mode: str | None = None
+) -> list[dict]:
     """在会话绑定的 KB 集合内检索；每个 KB 仍按"当前代次 + 当前版本"限定。"""
+    mode = mode or retrieval_mode()
     hits: list[dict] = []
     for kid in kb_ids:
         scope = indexing.get_searchable_scope(conn, kid)
@@ -41,7 +57,9 @@ def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
         name_by_version = {
             version_id: (doc_id, name) for doc_id, version_id, name in docs
         }
-        chunks = indexing.search_chunks(conn, generation_id, version_ids, query, _TOP_K)
+        chunks = indexing.search_chunks(
+            conn, generation_id, version_ids, query, _TOP_K, mode=mode
+        )
         for chunk in chunks:
             doc_id, name = name_by_version[chunk.document_version_id]
             hits.append(
@@ -54,6 +72,9 @@ def _retrieve(conn: Connection, kb_ids: list[str], query: str) -> list[dict]:
                     "document_name": name,
                     "content": chunk.content,
                     "source_position": chunk.source_position,
+                    # M3-1：keyword 模式为 None，trgm/fusion 为实数；
+                    # 门控的 LOW_SCORE 分支只在这种"有分"的情况下生效。
+                    "score": chunk.score,
                 }
             )
     return hits[:_TOP_K]
@@ -108,9 +129,14 @@ def answer(
         conn, conversation["id"], "user", content, "completed", run["id"]
     )
 
-    hits = _retrieve(conn, list(conversation["kb_ids"]), content)
+    mode = retrieval_mode()
+    hits = _retrieve(conn, list(conversation["kb_ids"]), content, mode=mode)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
-    usage = {"evidence_count": len(hits), "retrieval_ms": elapsed_ms}
+    usage = {
+        "evidence_count": len(hits),
+        "retrieval_ms": elapsed_ms,
+        "retrieval_mode": mode,
+    }
 
     # 1. 证据门控：无候选 / 低分 / 关键事实缺失 → 不进入生成（SAFE-01/02）
     decision = evidence.gate(hits, content)

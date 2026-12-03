@@ -112,6 +112,38 @@ def test_ev04_same_fragment_holds_both_numbers_is_supported():
     assert decision.decision == evidence.SUPPORTED
 
 
+# ---------------------------------------------------------------- FS-03（Q31）
+
+
+def test_fs03_existence_question_without_affirmative_is_insufficient():
+    """05 的 FS-03：证据只"提到"班车，没有"提供/免费"，不能回答"有没有提供"。"""
+    text = "领办公用品、使用办公设备、用餐、搭乘班车等，新员工都可咨询入职引导人。"
+    decision = evidence.gate(
+        [_hit(text, score=0.42)], "公司有没有为员工提供免费的上下班班车？"
+    )
+    assert decision.decision == evidence.INSUFFICIENT
+    assert decision.reason == "MISSING_KEY_FACT"
+    assert decision.allowed is False
+
+
+def test_fs03_affirmative_evidence_passes():
+    """同一问句，证据真的写了"提供免费班车"→ 放行。"""
+    decision = evidence.gate(
+        [_hit("公司为员工提供免费班车，工作日早晚各一班。", score=0.8)],
+        "公司有没有为员工提供免费的上下班班车？",
+    )
+    assert decision.decision == evidence.SUPPORTED
+
+
+def test_yes_no_question_without_affirmative_is_insufficient():
+    """以"吗"结尾的判断题同样要求肯定谓词。"""
+    decision = evidence.gate(
+        [_hit("班车事项可咨询入职引导人。", score=0.5)], "员工可以坐班车吗？"
+    )
+    assert decision.decision == evidence.INSUFFICIENT
+    assert decision.reason == "MISSING_KEY_FACT"
+
+
 # ---------------------------------------------------------------- 无候选 / 低分
 
 
@@ -157,3 +189,43 @@ def test_keyword_mode_hits_without_score_skip_threshold():
         threshold=0.9,
     )
     assert decision.decision == evidence.SUPPORTED
+
+
+# ---------------------------------------------------------------- 阈值校准（离线数据）
+
+
+def _fusion_cases(behavior: str) -> list[tuple[str, float]]:
+    """从评测快照里取某类题目的 top1 分数（不需要数据库）。"""
+    import json
+    from pathlib import Path
+
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "eval"
+        / "results"
+        / "candidate_fusion.json"
+    )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        (case["id"], float(case["retrieved"][0]["score"]))
+        for case in data["cases"]
+        if case["expected_behavior"] == behavior and case.get("retrieved")
+    ]
+
+
+def test_threshold_013_does_not_hurt_any_answer_question():
+    """0.13 是按 fusion 基线校准的下限：35 条 answer 一条都不能误伤。
+
+    数据来自 `eval/results/candidate_fusion.json`（提交 65c2308，45 题）。
+    如果团队重跑覆盖了该文件，分数会变，本用例会失败并提醒重新校准——刻意如此。
+    """
+    answers = _fusion_cases("answer")
+    assert len(answers) == 35
+    lost = [cid for cid, score in answers if score < 0.13]
+    assert lost == [], f"阈值 0.13 会误伤答案题：{lost}"
+
+
+def test_threshold_013_filters_the_two_weakest_abstain_cases():
+    """0.13 能拦掉 Q31/Q35 两条最弱的 abstain；其余三条要靠规则/语义。"""
+    weak = {cid for cid, score in _fusion_cases("abstain") if score < 0.13}
+    assert weak == {"Q31", "Q35"}
