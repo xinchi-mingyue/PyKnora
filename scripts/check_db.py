@@ -1,4 +1,4 @@
-"""验证 Python 能连上 Day2 数据库，并确认 9 张表都存在。"""
+"""验证 Python 能连上数据库，并确认 Day02+Day03 共 13 张表与 pg_trgm 都就绪。"""
 
 from pathlib import Path
 
@@ -31,6 +31,7 @@ with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         print("  -", t)
 
     expected = {
+        # Day02（001/002 迁移）
         "workspaces",
         "users",
         "memberships",
@@ -40,8 +41,18 @@ with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         "document_versions",
         "index_generations",
         "indexed_chunks",
+        # Day03（003 迁移：会话/消息/引用/运行记录）
+        "conversations",
+        "messages",
+        "message_citations",
+        "agent_runs",
     }
     missing = expected - set(tables)
     if missing:
-        raise SystemExit(f"缺少表：{missing}")
-    print("全部 9 张表齐全，数据库可用。")
+        raise SystemExit(f"缺少表：{missing}（请按编号顺序执行 migrations/*.sql）")
+
+    # 004 迁移依赖的 pg_trgm 扩展（缺了 fusion/trgm 检索会报 similarity 不存在）
+    cur.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
+    if cur.fetchone() is None:
+        raise SystemExit("缺少 pg_trgm 扩展（请执行 migrations/004_day03_trgm.sql）")
+    print(f"全部 {len(expected)} 张表与 pg_trgm 扩展齐全，数据库可用。")
