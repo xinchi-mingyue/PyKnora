@@ -8,9 +8,11 @@
 
 | 原始文件 | SHA-256 | 转换后 | SHA-256 |
 |---|---|---|---|
-| `员工手册v1.doc` | `5137a059aca2fc17a4b84d219f9bdafbc5c2bf5043cd976d088b244e073b09cb` | `员工手册v1.md` | `10e53d700b9a5435e093bd87a3a98540d89551ba8bb6b135f668c7d9827cb5ca` |
-| `员工手册v2.doc` | `fd0e19607d6e36bb3f15f0532bf95583ba6481324ac2d86708151a3e7aa471b4` | `员工手册v2.md` | `304e0a5e6bed3ba2f8341d75d0359f3935d08ef6406b1ed56dcc4aa2adf90e58` |
-| `基本财务管理制度.pdf` | `ae11fe143c98a36fa74aab40429e55fa3d6adf8e38e4444b7e20c22aa45e1d01` | `基本财务管理制度.md` | `64f0d84bc13eb0181f7af37482e8a524f7275ac47c43541f7d8040adeaf78560` |
+| `员工手册v1.doc` | `5137a059aca2fc17a4b84d219f9bdafbc5c2bf5043cd976d088b244e073b09cb` | `员工手册v1.md` | `e0ff204b5354d0256d8ea0063ae8d82783503500304706a443761b9b8e9ba348` |
+| `员工手册v2.doc` | `fd0e19607d6e36bb3f15f0532bf95583ba6481324ac2d86708151a3e7aa471b4` | `员工手册v2.md` | `723cacb158beec364902609b9caeb4743b373caa0b402ce0e0523ec58a95aabc` |
+| `基本财务管理制度.pdf` | `ae11fe143c98a36fa74aab40429e55fa3d6adf8e38e4444b7e20c22aa45e1d01` | `基本财务管理制度.md` | `19175740d6954792c419bef3aefcdadf6d51cff5da2a167ca82abb955a750362` |
+
+> 2026-12-03 16:20 更正：右侧三个哈希原记录的是“人工修正前”的中间文件，与仓库中实际提交的 `.md` 不符。上表已按 `sha256sum eval/corpus/*.md` 实测值重写；`员工手册v2.md`、`基本财务管理制度.md` 与 `eval/seed_state.json` 中的 `sha256` 一致。
 
 ## 2. 转换方法
 
