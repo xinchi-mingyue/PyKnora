@@ -13,7 +13,7 @@ HTTP 层不开放状态回写接口——契约没有这条路径，也不该让
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Response, UploadFile, status
 from psycopg import Connection
 from pydantic import BaseModel, Field
 
@@ -24,12 +24,17 @@ from app.db import get_db
 from app.models.entities import Document
 from app.services import document_versions as document_service
 from app.services import knowledge_bases as kb_service
+from app.services.document_versions import MAX_FILE_BYTES
 
 router = APIRouter(prefix="", tags=["documents"])
 
 
 class DocumentImport(BaseModel):
-    """契约 D3：今日只收 TXT/MD 文本，不用 multipart。"""
+    """JSON 方式：`content` 是文本，只收 .txt / .md（契约 D3）。
+
+    PDF / DOCX / HTML 走文件上传接口 `POST .../documents/files`（Day02 遗留 N5）：
+    JSON 字符串里放不下一个真正的二进制文件。
+    """
 
     filename: str = Field(min_length=1)
     content: str
@@ -58,8 +63,40 @@ async def import_document(
         conn,
         kb,
         body.filename,
-        body.content,
+        body.content.encode("utf-8"),
         imported_by=principal.user_id,
+    )
+
+
+@router.post(
+    "/workspaces/{wid}/knowledge-bases/{kid}/documents/files",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="上传文件导入文档（PDF / DOCX / TXT / MD / HTML，FR-004）",
+)
+async def import_document_file(
+    wid: UUID,
+    kid: UUID,
+    file: UploadFile,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> dict:
+    """Day02 遗留 N5：multipart 文件上传，五种格式。
+
+    与 JSON 入口的差别只有两处：数据来自文件、允许的扩展名是五种。
+    落盘、建版本、投递入库走同一个 `import_document()`，不另写一套。
+    """
+    kb = kb_service.get_in_workspace(conn, str(wid), str(kid))
+    await require(principal, kb.workspace_id, "document:write")
+
+    data = await file.read(MAX_FILE_BYTES + 1)
+    return document_service.import_document(
+        conn,
+        kb,
+        file.filename or "",
+        data,
+        imported_by=principal.user_id,
+        allowed=document_service.ALLOWED_SUFFIXES,
+        unsupported="当前支持 PDF / DOCX / TXT / MD / HTML",
     )
 
 
@@ -87,8 +124,39 @@ async def add_document_version(
         conn,
         document,
         body.filename,
-        body.content,
+        body.content.encode("utf-8"),
         imported_by=principal.user_id,
+    )
+    if result["result"] == "unchanged":
+        response.status_code = status.HTTP_200_OK
+    return result
+
+
+@router.post(
+    "/documents/{did}/versions/files",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="上传文件给已有文档追加版本（PDF / DOCX / TXT / MD / HTML）",
+)
+async def add_document_version_file(
+    did: UUID,
+    response: Response,
+    file: UploadFile,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> dict:
+    """与 JSON 入口同一套语义：同内容 → 200 + unchanged；新内容 → 202 + created。"""
+    document: Document = document_service.get_document_or_404(conn, str(did))
+    await require(principal, document.workspace_id, "document:write")
+
+    data = await file.read(MAX_FILE_BYTES + 1)
+    result = document_service.add_version(
+        conn,
+        document,
+        file.filename or "",
+        data,
+        imported_by=principal.user_id,
+        allowed=document_service.ALLOWED_SUFFIXES,
+        unsupported="当前支持 PDF / DOCX / TXT / MD / HTML",
     )
     if result["result"] == "unchanged":
         response.status_code = status.HTTP_200_OK

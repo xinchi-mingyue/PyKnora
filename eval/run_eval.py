@@ -236,7 +236,7 @@ def main() -> int:
     run_parser.add_argument(
         "--mode",
         default="keyword",
-        choices=["keyword", "keyword_terms", "trgm", "fusion"],
+        choices=["keyword", "keyword_terms", "trgm", "fusion", "hybrid"],
     )
     run_parser.add_argument(
         "--out", default="eval/results/baseline_keyword.json", type=Path

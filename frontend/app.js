@@ -8,6 +8,8 @@
   const $ = (id) => document.getElementById(id);
   const state = {
     token: sessionStorage.getItem(TOKEN_KEY) || "",
+    profile: null,
+    workspaces: [],
     wid: new URLSearchParams(location.search).get("wid") || sessionStorage.getItem(WID_KEY) || "",
     kid: sessionStorage.getItem(KID_KEY) || "",
     kbs: [],
@@ -154,10 +156,21 @@
     state.running = false;
     sessionStorage.removeItem(TOKEN_KEY);
     setConnection(false);
-    showLogin(message || "令牌无效或已过期，请重新生成。");
+    state.profile = null;
+    state.workspaces = [];
+    showLogin(message || "登录已过期，请重新登录。");
   }
 
   // ---------------------------------------------------------------- login
+
+  // ---------------------------------------------------------------- login
+  //
+  // 两种进入方式，拿到的是同一种令牌：
+  //   账号：邮箱 + 密码 → POST /auth/login → 令牌 + 工作区列表（下拉选择）
+  //   令牌：本机签发的开发令牌 + 手填工作区 ID（开发者入口，账号体系之外）
+
+  const ROLE_LABEL = { admin: "管理员", contributor: "贡献者", reader: "读者" };
+  let loginMode = "account";
 
   function showLogin(message) {
     const overlay = $("login-view");
@@ -166,9 +179,12 @@
     $("login-error").textContent = message || "";
     $("token-input").value = state.token || "";
     $("workspace-input").value = state.wid || "";
+    setLoginMode(loginMode);
+    renderWorkspacePick();
     setConnection(false);
     window.setTimeout(() => {
-      if (state.token) $("workspace-input").focus();
+      if (loginMode === "account") $("email-input").focus();
+      else if (state.token) $("workspace-input").focus();
       else $("token-input").focus();
     }, 30);
   }
@@ -177,35 +193,167 @@
     $("login-view").hidden = true;
   }
 
+  function setLoginMode(mode) {
+    loginMode = mode;
+    document.querySelectorAll(".login-tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.loginMode === mode);
+    });
+    $("login-account").hidden = mode !== "account";
+    $("login-token").hidden = mode !== "token";
+    // 账号方式下，"进入"要等工作区列表加载完才有意义
+    $("enter-app").hidden = mode === "account" && !state.workspaces.length;
+    // 新建工作区的入口：账号登录后才显示（令牌方式是开发者入口，不走这里）
+    document.querySelector(".login-new-ws").hidden =
+      mode !== "account" || !state.token;
+  }
+
+  function currentWorkspace() {
+    return state.workspaces.find((ws) => ws.workspace_id === state.wid) || null;
+  }
+
+  function currentRole() {
+    const ws = currentWorkspace();
+    return ws ? ws.role : "";
+  }
+
   function updateIdentity() {
+    const name = state.profile
+      ? state.profile.display_name || state.profile.email
+      : "";
     const userId = state.token ? state.token.split(".")[0] : "";
-    $("user-label").textContent = userId ? shortId(userId) : "未登录";
-    $("user-label").title = userId || "";
-    $("user-role").textContent = userId ? "已认证" : "";
-    $("user-avatar").textContent = (userId || "?").slice(0, 1).toUpperCase();
-    $("workspace-label").textContent = state.wid ? "工作区" : "未连接";
+    const label = name || (userId ? shortId(userId) : "未登录");
+    $("user-label").textContent = label;
+    $("user-label").title = state.profile ? state.profile.email || userId : userId || "";
+    $("user-role").textContent = currentRole() ? ROLE_LABEL[currentRole()] : "";
+    $("user-avatar").textContent = (label || "?").slice(0, 1).toUpperCase();
+    const ws = currentWorkspace();
+    $("workspace-label").textContent = state.wid
+      ? (ws && ws.name) || "工作区"
+      : "未连接";
     $("workspace-id").textContent = state.wid ? shortId(state.wid) : "";
-    $("conn-workspace").textContent = state.wid ? shortId(state.wid) : "—";
     const tokenBadge = $("conn-token");
     tokenBadge.textContent = state.token ? "有效" : "未设置";
     tokenBadge.className = state.token ? "badge ready" : "badge neutral";
+    // 成员管理只有 admin 能进：按钮对其他角色直接不显示
+    $("members-btn").hidden = currentRole() !== "admin";
+  }
+
+  function fillWorkspaceSelect(select, { allowEmpty = false } = {}) {
+    const previous = select.value;
+    select.replaceChildren();
+    state.workspaces.forEach((ws) => {
+      const option = el("option", "", `${ws.name}（${ROLE_LABEL[ws.role] || ws.role}）`);
+      option.value = ws.workspace_id;
+      select.appendChild(option);
+    });
+    const wanted = state.workspaces.some((ws) => ws.workspace_id === previous)
+      ? previous
+      : state.wid;
+    if (state.workspaces.some((ws) => ws.workspace_id === wanted)) select.value = wanted;
+    else if (!allowEmpty && state.workspaces.length) select.value = state.workspaces[0].workspace_id;
+  }
+
+  function renderWorkspacePick() {
+    const select = $("workspace-select");
+    fillWorkspaceSelect(select, { allowEmpty: true });
+    const has = state.workspaces.length > 0;
+    $("workspace-pick").hidden = !has;
+    setLoginMode(loginMode);
+  }
+
+  function renderWsSwitch() {
+    fillWorkspaceSelect($("ws-switch"));
+  }
+
+  async function loadWorkspaces() {
+    // 令牌有效但一个工作区都不属于：是正常情况（新注册），不是错误
+    const list = await api("/workspaces");
+    state.workspaces = Array.isArray(list) ? list : [];
+    renderWorkspacePick();
+    renderWsSwitch();
+  }
+
+  function loginError(message, focusId) {
+    $("login-error").hidden = false;
+    $("login-error").textContent = message;
+    if (focusId) $(focusId).focus();
+  }
+
+  async function accountLogin(isRegister) {
+    const email = $("email-input").value.trim();
+    const password = $("password-input").value;
+    if (!email || !password) {
+      loginError("请输入邮箱和密码。", !email ? "email-input" : "password-input");
+      return;
+    }
+    const button = $(isRegister ? "do-register" : "do-login");
+    button.disabled = true;
+    $("login-error").hidden = true;
+    try {
+      const session = await api(isRegister ? "/auth/register" : "/auth/login", {
+        method: "POST",
+        body: { email, password },
+      });
+      // 登录接口已经带回工作区列表，不用再请求一次
+      state.token = session.token;
+      state.profile = session.user;
+      state.workspaces = session.user.workspaces || [];
+      sessionStorage.setItem(TOKEN_KEY, state.token);
+      renderWorkspacePick();
+      renderWsSwitch();
+      if (!state.workspaces.length) {
+        toast("还没有工作区，先创建一个", "info");
+        $("new-ws-name").focus();
+      } else if (state.workspaces.length === 1) {
+        enterApp();
+      } else {
+        $("workspace-select").focus();
+      }
+    } catch (err) {
+      loginError(err.message || (isRegister ? "注册失败" : "登录失败"));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function createWorkspaceFromLogin() {
+    const name = $("new-ws-name").value.trim();
+    if (!name) {
+      $("new-ws-name").focus();
+      return;
+    }
+    const button = $("new-ws-btn");
+    button.disabled = true;
+    try {
+      const created = await api("/workspaces", { method: "POST", body: { name } });
+      state.workspaces = [...state.workspaces.filter((ws) => ws.workspace_id !== created.workspace_id), created];
+      state.wid = created.workspace_id;
+      $("new-ws-name").value = "";
+      renderWorkspacePick();
+      renderWsSwitch();
+      toast("工作区已创建", "success");
+      enterApp();
+    } catch (err) {
+      loginError(err.message || "创建失败");
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function enterApp() {
-    const token = $("token-input").value.trim();
-    const wid = $("workspace-input").value.trim();
-    const error = $("login-error");
+    const token = loginMode === "account" ? state.token : $("token-input").value.trim();
+    const wid = loginMode === "account" ? $("workspace-select").value : $("workspace-input").value.trim();
 
     if (!token) {
-      error.hidden = false;
-      error.textContent = "请先粘贴访问令牌。";
-      $("token-input").focus();
+      loginMode === "account" ? loginError("请先登录。", "email-input") : loginError("请先粘贴访问令牌。", "token-input");
+      return;
+    }
+    if (loginMode === "account" && !isUuid(wid)) {
+      loginError("请先创建或选择一个工作区。", "new-ws-name");
       return;
     }
     if (!isUuid(wid)) {
-      error.hidden = false;
-      error.textContent = "工作区 ID 必须是 UUID。";
-      $("workspace-input").focus();
+      loginError("工作区 ID 必须是 UUID。", "workspace-input");
       return;
     }
 
@@ -216,7 +364,7 @@
     const url = new URL(location.href);
     url.searchParams.set("wid", wid);
     history.replaceState(null, "", url);
-    error.hidden = true;
+    $("login-error").hidden = true;
 
     hideLogin();
     updateIdentity();
@@ -231,8 +379,33 @@
     }
   }
 
+  async function switchWorkspace(wid) {
+    if (!isUuid(wid) || wid === state.wid) return;
+    if (state.running) {
+      toast("正在生成回答，请先取消或等终态再切换工作区。", "info");
+      renderWsSwitch();
+      return;
+    }
+    state.wid = wid;
+    state.kid = "";
+    sessionStorage.setItem(WID_KEY, wid);
+    sessionStorage.removeItem(KID_KEY);
+    const url = new URL(location.href);
+    url.searchParams.set("wid", wid);
+    history.replaceState(null, "", url);
+    updateIdentity();
+    resetChat();
+    try {
+      await loadKbs();
+    } catch (err) {
+      handleError(err);
+    }
+  }
+
   function logout() {
     state.token = "";
+    state.profile = null;
+    state.workspaces = [];
     state.wid = "";
     state.kid = "";
     state.kbs = [];
@@ -248,9 +421,120 @@
     resetChat();
     clearDocs();
     renderKbs();
+    $("members-dialog").close();
     updateIdentity();
     setConnection(false);
+    loginMode = "account";
     showLogin("");
+  }
+
+  // ---------------------------------------------------------------- members
+  //
+  // 成员管理：列成员、按邮箱邀请、改角色、移出。接口都要求 admin，
+  // 前端只是把按钮藏起来，真正的拦截在服务端（require_in member:manage）。
+
+  const ROLE_OPTIONS = ["admin", "contributor", "reader"];
+
+  function currentUserId() {
+    // 令牌格式 user_id.expire_at.signature
+    return state.token ? state.token.split(".")[0] : "";
+  }
+
+  async function openMembers() {
+    $("members-error").hidden = true;
+    $("members-dialog").showModal();
+    await loadMembers();
+  }
+
+  async function loadMembers() {
+    const list = $("member-list");
+    list.replaceChildren(el("div", "muted", "加载中…"));
+    try {
+      const members = await api(`/workspaces/${encodeURIComponent(state.wid)}/members`);
+      list.replaceChildren();
+      if (!members.length) list.appendChild(el("div", "muted", "暂无成员"));
+      const me = currentUserId();
+      members.forEach((member) => {
+        const self = member.user_id === me;
+        const item = el("div", "member-item");
+        const who = el("div", "who");
+        who.append(
+          el("div", "name", member.display_name || member.email || shortId(member.user_id)),
+          el("div", "mail", `${member.email || shortId(member.user_id)}${self ? " · 我" : ""}`),
+        );
+        const role = document.createElement("select");
+        role.setAttribute("aria-label", "角色");
+        ROLE_OPTIONS.forEach((value) => {
+          const option = el("option", "", ROLE_LABEL[value]);
+          option.value = value;
+          role.appendChild(option);
+        });
+        role.value = member.role;
+        // 不能改自己的角色（服务端也会 409），所以干脆不给改
+        role.disabled = self;
+        role.addEventListener("change", () => changeMemberRole(member, role.value, role));
+        const remove = el("button", "btn btn-ghost", "移出");
+        remove.type = "button";
+        remove.hidden = self;
+        remove.addEventListener("click", () => removeMember(member));
+        item.append(who, role, remove);
+        list.appendChild(item);
+      });
+    } catch (err) {
+      list.replaceChildren();
+      showMembersError(err);
+    }
+  }
+
+  function showMembersError(err) {
+    $("members-error").hidden = false;
+    $("members-error").textContent = err.message || "操作失败";
+  }
+
+  async function changeMemberRole(member, role, select) {
+    $("members-error").hidden = true;
+    try {
+      await api(`/workspaces/${encodeURIComponent(state.wid)}/members/${encodeURIComponent(member.user_id)}`, {
+        method: "PATCH",
+        body: { role },
+      });
+      toast("角色已更新", "success");
+    } catch (err) {
+      select.value = member.role;
+      showMembersError(err);
+    }
+  }
+
+  async function removeMember(member) {
+    const name = member.display_name || member.email || shortId(member.user_id);
+    if (!window.confirm(`把 ${name} 移出这个工作区？对方会立即失去访问权限。`)) return;
+    $("members-error").hidden = true;
+    try {
+      await api(`/workspaces/${encodeURIComponent(state.wid)}/members/${encodeURIComponent(member.user_id)}`, {
+        method: "DELETE",
+      });
+      toast("已移出", "success");
+      await loadMembers();
+    } catch (err) {
+      showMembersError(err);
+    }
+  }
+
+  async function addMember() {
+    const email = $("member-email").value.trim();
+    const role = $("member-role").value;
+    $("members-error").hidden = true;
+    try {
+      await api(`/workspaces/${encodeURIComponent(state.wid)}/members`, {
+        method: "POST",
+        body: { email, role },
+      });
+      $("member-email").value = "";
+      toast("已加入", "success");
+      await loadMembers();
+    } catch (err) {
+      showMembersError(err);
+    }
   }
 
   // ---------------------------------------------------------------- boot / KBs
@@ -609,25 +893,19 @@
 
   // ---------------------------------------------------------------- upload / jobs
 
-  function readFile(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(reader.error || new Error("读取文件失败"));
-      reader.readAsText(file, "utf-8");
-    });
-  }
+  const UPLOAD_SUFFIXES = [".pdf", ".docx", ".txt", ".md", ".html", ".htm"];
+  const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 
   async function uploadFile() {
     const file = $("file-input").files[0];
     if (!file || !state.kid || state.uploading) return;
     const suffix = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (suffix !== ".md" && suffix !== ".txt") {
-      toast("只支持 .md / .txt 文件", "error");
+    if (!UPLOAD_SUFFIXES.includes(suffix)) {
+      toast("只支持 .pdf / .docx / .txt / .md / .html 文件", "error");
       return;
     }
-    if (file.size > 1024 * 1024) {
-      toast("文件超过 1MB 上限", "error");
+    if (file.size > UPLOAD_MAX_BYTES) {
+      toast("文件超过 10MB 上限", "error");
       return;
     }
 
@@ -635,13 +913,12 @@
     updateKbLabels();
     $("upload-btn").disabled = true;
     try {
-      const content = await readFile(file);
+      // 按原始字节上传：PDF / DOCX 是二进制，读成文本再发就坏了
+      const form = new FormData();
+      form.append("file", file, file.name);
       const result = await api(
-        `/workspaces/${encodeURIComponent(state.wid)}/knowledge-bases/${encodeURIComponent(state.kid)}/documents`,
-        {
-          method: "POST",
-          body: { filename: file.name, content, source_type: "upload" },
-        },
+        `/workspaces/${encodeURIComponent(state.wid)}/knowledge-bases/${encodeURIComponent(state.kid)}/documents/files`,
+        { method: "POST", body: form },
       );
       if (result.job_id) {
         state.jobByDoc.set(result.document_id, {
@@ -1209,7 +1486,31 @@
     });
 
     $("logout-btn").addEventListener("click", logout);
-    $("switch-token-btn").addEventListener("click", () => showLogin(""));
+    $("switch-token-btn").addEventListener("click", logout);
+    $("do-login").addEventListener("click", () => accountLogin(false));
+    $("do-register").addEventListener("click", () => accountLogin(true));
+    $("new-ws-btn").addEventListener("click", createWorkspaceFromLogin);
+    ["email-input", "password-input"].forEach((id) => {
+      $(id).addEventListener("keydown", (event) => {
+        if (event.key === "Enter") accountLogin(false);
+      });
+    });
+    $("new-ws-name").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") createWorkspaceFromLogin();
+    });
+    document.querySelectorAll(".login-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        $("login-error").hidden = true;
+        setLoginMode(tab.dataset.loginMode);
+      });
+    });
+    $("workspace-select").addEventListener("change", () => {
+      state.wid = $("workspace-select").value;
+    });
+    $("ws-switch").addEventListener("change", () => switchWorkspace($("ws-switch").value));
+    $("members-btn").addEventListener("click", openMembers);
+    $("members-close").addEventListener("click", () => $("members-dialog").close());
+    $("member-add-btn").addEventListener("click", addMember);
     $("enter-app").addEventListener("click", enterApp);
     $("workspace-input").addEventListener("keydown", (event) => {
       if (event.key === "Enter") enterApp();
@@ -1267,6 +1568,17 @@
 
   async function init() {
     bind();
+    // 刷新页面后只有令牌和工作区 ID 还在：先补回身份与工作区列表，才知道能不能显示成员管理
+    if (state.token) {
+      try {
+        const me = await api("/auth/me");
+        state.profile = me;
+        state.workspaces = me.workspaces || [];
+      } catch (err) {
+        handleError(err);
+      }
+    }
+    renderWsSwitch();
     updateIdentity();
     setConnection(Boolean(state.token && state.wid));
     renderChatEmpty();

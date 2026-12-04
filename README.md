@@ -121,7 +121,12 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/002_add_failu
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/003_day03_chat.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/004_day03_trgm.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/005_ingestion_jobs.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/007_auth_members.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/008_chunk_embeddings.sql
 ```
+
+> 007 给账号登录加字段，008 给片段加向量列（需要镜像自带的 pgvector 0.8.7）。
+> 存量片段的向量用 `scripts/backfill_embeddings.py` 回填，详见 `docs/Day05/00-Day02遗留补齐契约.md` §4。
 
 **验证数据库**（Python 脚本，确认 Day02–Day04 共 14 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
 
@@ -239,7 +244,12 @@ uv run python -c "from app.auth.identity import issue_token; print(issue_token('
 http://127.0.0.1:8000/?wid=<workspace_id>
 ```
 
-`wid` 会预填到登录框；粘贴令牌后进入。本仓库没有账号密码登录，这是 **Mock 身份入口**；工作区 ID 需手填（不做下拉），属于已登记的降级项。
+`wid` 会预填到登录框。两种进入方式：
+
+- **账号登录（默认）**：邮箱 + 密码。首次点「注册」建账号，再新建或选择工作区；admin 可在左下角「成员管理」里按邮箱邀请成员、调整角色。
+- **令牌（开发者入口）**：粘贴上面脚本签发的令牌并手填工作区 ID，用于没有账号的夹具用户与评测种子用户。
+
+两者拿到的是同一种令牌，后端鉴权完全一致。上传支持 PDF / DOCX / TXT / MD / HTML（单文件 10 MB）。接口与口径见 `docs/Day05/00-Day02遗留补齐契约.md`。
 
 > 如果打开是 404 或没有样式，先确认 `app/main.py` 已按上面的映射挂载了 `/` 与 `/static`。
 

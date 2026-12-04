@@ -489,7 +489,42 @@ def index_version(
     # ON CONFLICT DO NOTHING 下 executemany 的 rowcount 是**真实插入行数**，
     # 首次 5 条返回 5、完全重复返回 0、5 条里 2 条冲突返回 3。
     # 所以不需要自己逐行累加，也不需要 returning=True 的 nextset 循环。
+    if written:
+        _embed_chunks(conn, generation_id, document_version_id, chunks)
     return int(written)
+
+
+# Day02 遗留 N4：片段向量。写在切片之后、同一个事务里——事务回滚时向量和片段一起消失，
+# 不会出现"片段没了向量还在"的孤儿。
+# 向量化失败**不算入库失败**：片段照常写入、版本照常 ready，只是这些片段暂时没有向量，
+# hybrid 检索对它们自动只走字面分支；之后可用 scripts/backfill_embeddings.py 补。
+_UPDATE_EMBEDDING_SQL = """
+UPDATE indexed_chunks
+   SET embedding = %s::vector
+ WHERE generation_id = %s
+   AND document_version_id = %s
+   AND chunk_no = %s
+"""
+
+
+def _embed_chunks(conn, generation_id: str, document_version_id: str, chunks) -> int:
+    """给刚写入的片段补向量，返回写入的向量数；未启用或失败返回 0，不抛。"""
+    from app.services import embedding  # 延迟导入：关着的时候不加载 urllib 相关逻辑
+
+    if not embedding.is_enabled():
+        return 0
+    vectors = embedding.embed_texts([chunk.content for chunk in chunks])
+    if vectors is None:
+        return 0
+    with conn.cursor() as cur:
+        cur.executemany(
+            _UPDATE_EMBEDDING_SQL,
+            [
+                (json.dumps(vector), generation_id, document_version_id, chunk.chunk_no)
+                for chunk, vector in zip(chunks, vectors, strict=True)
+            ],
+        )
+        return int(cur.rowcount)
 
 
 # ==============================================================================
