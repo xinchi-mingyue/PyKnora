@@ -50,7 +50,10 @@ def test_ci_exception_depends_on_github_actions_variable(monkeypatch):
     assert db_guard.refusal_reason(dsn) is None
 
 
-def test_refusal_message_tells_how_to_fix():
+def test_refusal_message_tells_how_to_fix(monkeypatch):
+    # 必须先清掉 CI 变量：CI 里保险按设计放行，这条用例要验的是"拒绝时的提示"。
+    # 不清的话它在 CI 上必然失败（2026-12-04 第一次提交就是这样挂的）。
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     with pytest.raises(RuntimeError) as excinfo:
         db_guard.assert_not_shared_db("postgresql://postgres:pw@localhost:5433/pyknora")
     message = str(excinfo.value)
