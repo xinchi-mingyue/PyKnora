@@ -7,10 +7,11 @@
 
 M3-1 起支持两种检索模式（只换排序与打分，不改鉴权/范围）：
     mode=keyword（默认）整句子串 ILIKE，score 恒为 null，行为与改造前一致
+    mode=keyword_terms 关键词 OR 召回 + 命中词数/词数排序，不依赖 pg_trgm
     mode=trgm          pg_trgm 相似度排序，score 为 [0,1] 实数
 M3-4 增加第三种：
     mode=fusion        低 df 关键词召回 + 融合打分（词命中率 0.6 + 相似度 0.4）
-越权判定在三种模式下走同一条路径，mode 不能绕过授权。
+越权判定在四种模式下走同一条路径，mode 不能绕过授权。
 """
 
 from typing import Literal
@@ -34,7 +35,7 @@ class SearchRequest(BaseModel):
     query: str
     top_k: int = 10
     # 默认 keyword = 改造前的行为：不传 mode 的调用方完全不受影响
-    mode: Literal["keyword", "trgm", "fusion"] = "keyword"
+    mode: Literal["keyword", "keyword_terms", "trgm", "fusion"] = "keyword"
     # 对 trgm / fusion 生效；0.0 表示不过滤（两种分数都在 [0,1]，不会为负）
     min_score: float = Field(default=0.0, ge=0.0, le=1.0)
 
