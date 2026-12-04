@@ -1,9 +1,9 @@
-# PyKnora Day04 执行计划（v0.2 修订版）
+# PyKnora Day04 执行计划（v0.8 修订版）
 
-> 版本：v0.2（2026-12-04 修订；v0.1 为 2026-12-03 初稿）
+> 版本：**v0.8**（2026-12-04。v0.1 为 12-03 初稿；v0.3–v0.8 为按四位成员的评审意见与交叉检查逐轮修订，详见文末修订记录。**测量与接口细则以 `00-波次0契约对齐.md` 为准**）
 > 项目路径：`D:\class_Model3\26-11-30\PyKnora`
 > 仓库：https://github.com/xinchi-mingyue/PyKnora
-> 起点：Day03 全部完成并合入 `master`（`master` = `cf01724`，`dev` = `766a9c7`，**511 passed**，CI 三 job 全绿；评测集、基线、`docs/Day03/` 已交付；2026-12-04 追加的 `keyword_terms` 检索模式已合入两个分支）
+> 起点：Day03 全部完成并合入 `master`（收口点 `master` = `cf01724`，**511 passed**，CI 三 job 全绿；评测集、基线、`docs/Day03/` 已交付）。Day04 开工时以 `dev` 最新提交为准，先 `git pull origin dev`。
 > 依据：`Day04_学生实战讲义.md`、`Day04_PyKnora_Celery_异步入库教程.md`；本仓库 Day03 交付现状
 > 本文件：Day04 的分工、波次与交付计划。**与讲义冲突时，以本文件的"本仓库适配"为准；与契约冲突时，先改契约再写代码。**
 
@@ -11,7 +11,7 @@
 
 ## 一、目标与定位
 
-一句话：**把前三天的模块连成一个能运行、能演示、能测量的产品**——浏览器里完成登录、建库、上传、问答、看引用、能取消，并且别人照文档能复现启动，性能优化有真实前后对照。
+一句话：**把前三天的模块连成一个能运行、能演示、能测量的产品**——浏览器里粘贴令牌、建库、上传、问答、看引用、能取消，并且别人照文档能复现启动，性能优化有真实前后对照。
 
 Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么可信"，Day04 回答"**产品如何真正运行、部署和优化**"。
 
@@ -69,7 +69,7 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 1. **前端用原生静态 HTML/CSS/JS**，放 `frontend/`，由 FastAPI 同源托管。理由：讲义"课堂参考栈"允许、零构建、异机复现最容易。React 列为可选进阶，不纳入今天。
 2. **不引入 embedding / 向量列 / Rerank**。沿用现有四模式检索，向量检索列为未实现交接 Day5。
 3. **SSE 同一端点两种模式**：`{"content":"...","stream":true}` 且 `Accept: text/event-stream` 返回 SSE；否则仍返回 JSON。事件流是唯一事实来源，不写第二套逻辑。
-4. **Celery 异步入库纳入本轮**（配套教程已给完整落地方案），使"上传 → processing → ready"链路成立。若 16:00 前未跑通，启用降级方案：保留同步入库 + 如实标注"无 processing 状态"，优先保 SSE/Web/Compose。
+4. **Celery 异步入库纳入本轮**（配套教程已给完整落地方案），使"上传 → 排队/处理中 → ready"链路成立。若 16:00 前未跑通，启用降级方案：API 以 `CELERY_TASK_ALWAYS_EAGER=1` 启动、不起 worker，前端如实标注"同步模式"，优先保 SSE/Web/Compose。
 5. **性能优化只做一项**，且必须由实测瓶颈驱动；没有改善允许提交"未改善、保留基线"。**Day03 已做过检索优化（trgm/fusion），今天不重做检索选型。**
 6. **模型默认 stub**；演示可接真实模型，但性能与质量基线仍以 stub 为准，不混用。
 
@@ -83,10 +83,10 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 
 | 表 | 关键字段 | 用途 |
 |---|---|---|
-| `ingestion_jobs` | `id`、`workspace_id`、`document_id`、`source_version_id`、`status`、`attempt_count`、`error_code`、`error_message`、`created_at`、`updated_at` | 异步入库任务登记与状态查询 |
+| `ingestion_jobs` | `id`、`workspace_id`、`document_id`、`document_version_id`、`status`、`attempt_count`、`error_code`、`error_message`、`created_at`、`updated_at` | 异步入库任务登记与状态查询（迁移 005 已合入 `dev`） |
 
 **约束与约定**：
-- 唯一约束 `(workspace_id, document_id, source_version_id)`：同一版本重复投递只累加 `attempt_count`；
+- 唯一约束 `(document_id, document_version_id)`：同一版本重复投递只累加 `attempt_count`；
 - `status` 取值：`queued`、`running`、`ready`、`failed`；瞬时错误在 Celery 内部退避重试，不反映到业务状态；
 - `updated_at` 在每个状态流转点维护，供"卡死任务"判定（方案 B）；
 - `ingestion_jobs.status` 是异步执行的记录；文档状态在 `document_versions.parse_status`（`documents` 表没有 `status` 列），worker 两个都更新；对外口径仍是 Day02 的 `pending / ready / failed`（内部 `processing` 折叠回 `pending`）；
@@ -96,20 +96,22 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 
 | # | 方法 & 路径 | 行为 | 最低角色 |
 |---|---|---|---|
-| 1 | `GET /healthz` | 存活 + 数据库就绪 | 无 |
+| 1 | `GET /healthz` | 存活 + 数据库就绪；数据库不可达返回 503。现有 `GET /health` 不动 | 无 |
 | 2 | `POST /conversations/{cid}/messages`（扩展） | `stream:true` + `Accept: text/event-stream` → SSE；否则 JSON | 成员 |
 | 3 | `GET /jobs/{job_id}` | 轮询入库状态（带工作区校验） | 成员 |
-| 4 | `POST /jobs/{job_id}/retry` | 失败/卡死任务重投，走同一 `_enqueue_or_fail`；`queued/running` 且 `updated_at` 超 10 分钟视为卡死可重投 | 成员（写权限） |
+| 4 | `POST /jobs/{job_id}/retry` | 失败/卡死任务重投，走同一投递函数；`queued/running` 且 `updated_at` 超 10 分钟视为卡死；活跃任务与 `ready` 幂等返回当前状态 | `document:write`（角色不足 403） |
 | 5 | `GET /agent-runs/{run_id}` | 查询运行状态（Day03 已有） | 运行发起人 |
 | 6 | `POST /agent-runs/{run_id}/cancel` | 取消运行（Day03 已有） | 运行发起人 |
+| 7 | `POST /workspaces/{wid}/knowledge-bases/{kid}/documents`（扩展） | 导入新文档：登记 job、显式 commit 后投递，202 响应新增 `job_id` | `document:write` |
+| 8 | `POST /documents/{did}/versions`（扩展） | 加新版本：同上，响应新增 `job_id` | `document:write` |
 
-**安全约束**：`job_id` 与 `run_id` 都必须校验归属，非本人/跨工作区统一 404；引用打开仍走 Day03 的二次授权与 `quote_hash` 复核。
+**安全约束**：`job_id` 与 `run_id` 都必须校验归属，非本人/跨工作区统一 404；合法身份但角色不足时，写操作 403、读操作 404（SEC-02）；引用打开仍走 Day03 的二次授权与 `quote_hash` 复核。
 
-**与 G4 的关系**：`POST /documents/{did}/retry`（G4，Day02 补债）重试的是**文档版本索引构建**（当前 failed 版本，同步执行）；`POST /jobs/{id}/retry` 重试的是 **Celery 异步任务投递**。两者并存：G4 处理"版本构建失败"，jobs 处理"队列丢消息/broker 故障"。文档写清，测试分开。
+**与 G4 的关系**：`POST /documents/{did}/retry`（G4，Day02 补债）重试的是**文档版本索引构建**（当前 failed 版本，同步执行）；`POST /jobs/{id}/retry` 重试的是 **Celery 异步任务投递**。两者并存，互不替代；G4 成功后把该版本的 job 同步置 `ready`。文档写清，测试分开。
 
 ### 4.3 统一错误格式与请求追踪
 
-沿用现有 `{"code": "...", "message": "..."}`，新增 `request_id` 字段与 `X-Request-ID` 响应头：
+沿用现有 `{"code": "...", "message": "..."}`，新增 `request_id` 字段与 `X-Request-ID` 响应头，新增 500 `internal_error` 兜底处理器与 503 `dependency_unavailable`（所有 code 一律小写）：
 
 ```
 中间件：取 X-Request-ID（须匹配安全模式），否则生成 UUID4 → 写入 request.state → 响应回填
@@ -124,9 +126,9 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 |---|---|---|
 | `run_started` | `run_id`、`conversation_id`、`budget` | 显示进行中，启用取消按钮 |
 | `token` | `text` | 用 `textContent` 追加，不按 HTML 解析 |
-| `citation` | `citation_id`、`evidence_rank`、`document_id`、`chunk_id`、`kb_id`、`title` | 展示可点击来源 |
-| `run_completed` | `run_id`、`status`（completed/abstained）、`usage` | 结束读取 |
-| `run_failed` | `run_id`、`error{code,message,retryable}` | 显示错误并结束 |
+| `citation` | `citation_id`、`evidence_rank`、`document_id`、`chunk_id`、`kb_id`、`title` | 展示可点击来源。**点击时用 `chunk_id`**——`GET /citations/{cid}` 的 `cid` 是 `chunk_id`，`citation_id` 仅审计 |
+| `run_completed` | `run_id`、`status`（completed/abstained）、`usage`（含 `provider`）、`message_id` | 结束读取 |
+| `run_failed` | `run_id`、`error{code,message}` | 显示错误并结束 |
 | `run_cancelled` | `run_id`、`status` | 标记已取消 |
 
 **严格约束**：
@@ -134,7 +136,8 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 - 每条事件带递增 `id: N`；
 - **证据门控在流式开始之前执行**（Day03 顺序不变：`_retrieve` → `evidence.gate()` → 生成）：门控判 abstained 时，`token` 只发固定拒答文案，然后 `run_completed(status=abstained)`；检索证据本身不推送，受限资料不进事件流；
 - 引用在 `run_completed` 前完成落库校验，失败则整体降级 `abstained`；
-- `budget` 字段本期**固定返回 stub 常量**（`{"max_duration_seconds":90,"max_output_tokens":2048,"max_evidence":8}`），仅作展示——**SAFE-09 仍未实现**（无逐 token 预算检查），在 `09-遗留问题` 登记，不得写成分页/超时已生效。
+- `budget` 字段本期**固定返回 stub 常量**（`{"max_duration_seconds":90,"max_output_tokens":2048,"max_evidence":8}`），仅作展示——**SAFE-09 仍未实现**（无逐 token 预算检查），在 `09-遗留问题` 登记，不得写成预算已生效；
+- 真实模型是**可选项**（`CHAT_PROVIDER=openai`），8 条接入条件见契约 B8；默认与评测基线始终是 stub。
 
 ### 4.5 骨架清单（开工前先对照）
 
@@ -156,7 +159,7 @@ PyKnora/
 │   │   ├── ingestion_service.py        待建 → 任务业务逻辑（幂等/落库/切代次）（成员五）
 │   │   └── （既有 chat_gateway / evidence / indexing / citations / search / document_versions）
 │   ├── repositories/
-│   │   ├── jobs.py                     待建 → IngestionJob 的 SQL（成员五）
+│   │   ├── jobs.py                     待建 → ingestion_jobs 的 SQL（成员五）
 │   │   └── （既有 chat / documents / indexing / knowledge_bases / memberships）
 │   ├── config.py / errors.py           已有 → 加 redis_url、celery_task_always_eager
 │   └── （本仓库无 migrate.py：迁移用 psql 手动应用，见 §8.3）
@@ -177,9 +180,9 @@ PyKnora/
 │   ├── test_perf_regression.py         待建 → 质量与安全回归（成员三）
 │   └── （既有 Day02/Day03 全部 511 条测试）
 ├── eval/
-│   ├── rag_eval_set.json / baseline_config.yaml   已有（冻结，不得覆盖）
-│   ├── results/day04_baseline.json                 待建（成员三）
-│   └── results/day04_candidate.json                待建（成员三）
+│   ├── rag_eval_set.json / baseline_config.yaml   已有（只追加 `day04:` 顶层键，原键不动）
+│   ├── results/day04_baseline_r1..r3.json       待建（成员三，三次运行）
+│   └── results/day04_candidate_r1..r3.json     待建（成员三，三次运行）
 └── docs/Day04/                          待建 → 9 份（组长成员五汇总）
 ```
 
@@ -207,7 +210,7 @@ PyKnora/
 
 > **本仓库任务体没有 embedding**：参考仓库的"调 embedding → 写向量库"在本仓库不存在（Day03 决定不引入向量），worker 的事务外慢活是 解析 → 切片 → 写 indexed_chunks → 建新代次 → 切 active 指针。
 
-上传接口只做快事：事务内登记文档（processing）+ IngestionJob（queued）→ **事务提交后**投递任务 → 立刻返回。慢活由 worker 完成，前端轮询 `GET /jobs/{job_id}`。
+上传接口只做快事：事务内登记文档（processing）+ ingestion_jobs（queued）→ **事务提交后**投递任务 → 立刻返回。慢活由 worker 完成，前端轮询 `GET /jobs/{job_id}`。
 
 ### 5.2 学习路径：先做六个小实验（建议仓库外 `D:\celery-lab`）
 
@@ -229,8 +232,8 @@ PyKnora/
 - **文件位置**：Celery app + `ingest_document` 在 **`app/ingestion.py`**（与启动命令 `celery -A app.ingestion` 一致）；任务业务逻辑在 `app/services/ingestion_service.py`；SQL 在 `app/repositories/jobs.py`。
 - **配置**：`redis_url`、`celery_task_always_eager`（仅测试为 true，生产必须 false），加在 `app/config.py`。
 - **应用**：`Celery("pyknora", broker=...)`，`task_acks_late=True`、`task_ignore_result=True`、`broker_connection_retry_on_startup=True`。**不用 result backend**——状态全写 `ingestion_jobs`，因为 Celery backend 没有租户与权限概念。
-- **投递**：`enqueue_ingestion(workspace_id, document_id, source_version_id)`，确定性 `task_id=f"ingest-{document_id}-{source_version_id}"`，数据库事务提交后才投递。`_enqueue_or_fail` 在 broker 不可用时置 failed、写审计、返回 503（retryable），不假装成功。
-- **任务本体**：短事务 1（`SELECT ... FOR UPDATE` 锁行 + 幂等检查，同版本已入库返回 `"reused"`）→ 事务外慢活（解析 → 切片 → 写 chunks → 建代次）→ 短事务 2（再锁行复查，写版本与 chunks，旧代次置 superseded，仅当文档仍指向本来源版本时切 active）。**慢活绝不放在事务里**。
+- **投递**：`enqueue_ingestion(workspace_id, document_id, document_version_id)`，确定性 `task_id=f"ingest-{document_id}-{document_version_id}"`。**注意 `get_db()` 在请求结束后才 commit**：服务函数登记完版本与 job 后要显式 `conn.commit()`，再投递。`_enqueue_or_fail` 在 broker 不可用时置 failed、返回 503，不假装成功。
+- **任务本体**：worker 调用现成的 `_index_new_version(conn, kb, version_id, filename, content)`，不改它的签名。短事务 1（`SELECT ... FOR UPDATE` 锁行 + 取原文 + 幂等检查，版本已 ready 则返回 `"reused"`）→ 短事务 2（savepoint 包裹建索引）→ 失败则回滚 savepoint、写 `parse_status=failed` 与 job `failed`。本仓库没有外部慢调用，不强行拆"事务外慢活"（见契约 C5）。
 - **task_id 的真相**：相同 ID 不会让 Redis 丢弃重复消息，两条都会送达；最终防线是幂等检查 + 唯一约束，重复执行只返回 `"reused"`。
 
 ### 5.4 错误分类与状态机
@@ -260,7 +263,7 @@ queued → running → ready
 ### 5.6 测试策略
 
 - **默认 eager 模式**：`celery_task_always_eager=1`（经 `app/config.py` 环境变量注入），`apply_async` 在调用处同步执行，不需要 Redis/worker，可直接断言 chunks 落库。但它**跳过了 broker，不能证明异步链路正确**。
-- **真实 worker 端到端**：`tests/test_ingestion.py::test_redis_worker_end_to_end`，用子进程起真实 worker（`--pool=solo`），关 eager，上传后轮询数据库到 `ready`；受 `PYKNORA_TEST_REDIS=1` 环境门控。
+- **真实 worker 端到端**：`tests/test_ingestion.py::test_redis_worker_end_to_end`，用子进程起真实 worker（`--pool=solo`），关 eager，上传后轮询数据库到 `ready`；受 `TEST_REDIS=1` 环境门控，CI 里设了这个变量所以始终运行。
 - **必测四类**：重复投递同一版本 → `"reused"` 且只有一个版本；worker 崩溃重投 → 无重复 chunks；上传新版本后旧任务才完成 → 不覆盖 active 指针；broker 不可用 → 503 + failed + 可 retry。
 - **测试纪律不变**：全部测试连隔离库，**不连共享库 `pyknora`**；Celery worker 联调同理。
 
@@ -299,7 +302,9 @@ queued → running → ready
 
 ### 6.2 前端为什么用 `fetch` 不用 `EventSource`
 
-`EventSource` 只支持 GET 且不能自定义请求头；本端点要 POST 且带 `Authorization: Bearer` + `X-Workspace-ID`。分帧解析要点：按 `\n\n` 切 buffer，处理跨块 UTF-8、多行 `data:`、注释心跳、异常 JSON；用 `textContent` 追加文本，避免把模型输出当 HTML 执行。
+`EventSource` 只支持 GET 且不能自定义请求头；本端点要 POST 且带 `Authorization: Bearer`（本仓库没有 `X-Workspace-ID` 头，工作区由路径里的 `wid` 加令牌里的成员关系确定）。分帧解析要点：按 `
+
+` 切 buffer，处理跨块 UTF-8、多行 `data:`、注释心跳、异常 JSON；用 `textContent` 追加文本，避免把模型输出当 HTML 执行。
 
 ### 6.3 取消的四层链路
 
@@ -327,7 +332,7 @@ queued → running → ready
 
 页面最少包含：当前身份/工作区、知识库列表、上传入口与文档状态、问答框、回答区、引用区、取消按钮、错误提示。不做复杂 UI。
 
-**必须打通的流程**：登录 → 进入工作区 → 建/选知识库 → 上传文档（显示 `processing → ready`）→ 提问（逐字显示）→ 点击引用打开原文（服务端重新授权）→ 取消并查状态。
+**必须打通的流程**：粘贴令牌 → 填工作区 `id` → 建/选知识库 → 上传文档（用 `job_id` 轮询 `GET /jobs/{id}`，`queued`/`running` 显示处理中）→ 提问（逐字显示）→ 点击引用打开原文（用 `chunk_id`，服务端重新授权）→ 取消并查状态。
 
 **前端状态机**：`idle → running → completed/failed/cancelled/abstained`；终态后禁用发送、启用重试；错误状态清晰展示，不允许无限"生成中"。
 
@@ -370,7 +375,7 @@ docker compose ps
 
 # 2. 迁移（本仓库没有 pyknora-migrate，按 README 的 psql 命令逐个应用）
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/005_ingestion_jobs.sql
-uv run python scripts/check_db.py          # 13 表 + pg_trgm + ingestion_jobs 校验
+uv run python scripts/check_db.py          # 14 张表 + pg_trgm
 
 # 3. 环境
 uv sync
@@ -381,8 +386,8 @@ uv run uvicorn app.main:app --port 8000
 # 5. 启动 Celery worker（终端 2；Windows 必须 --pool=solo）
 uv run celery -A app.ingestion worker --pool=solo --loglevel=info
 
-# 6. 健康检查（本仓库真实端点 /healthz；没有则为 /health，以 main.py 实际路由为准）
-curl -i http://127.0.0.1:8000/health
+# 6. 健康检查（契约 A5：/healthz 做数据库就绪检查；/health 是纯存活探针，两者都保留）
+curl -i http://127.0.0.1:8000/healthz
 ```
 
 **容器健康 ≠ 应用健康**；排错先看 `docker compose logs` 与 API/worker 日志。
@@ -410,13 +415,14 @@ curl -i http://127.0.0.1:8000/health
 |---|---|
 | 文档解析耗时 | 文件提交到解析完成，不含排队时要注明 |
 | Embedding 吞吐 | **不适用**（本仓库无 embedding），表格里如实写"不适用" |
-| 检索 P50/P95 | 用 `run_eval.py` 的 `elapsed_ms`，至少 3 轮 |
+| 检索 P50/P95 | 用 `run_eval.py` 的 `latency_ms`，至少 3 轮（三次运行，`_r1..r3`） |
 | 问答 TTFT | HTTP 请求发出到首个 `token` 事件 |
 | 问答总耗时 | 请求发出到终态事件 |
-| 错误率 / Token 使用量 | 失败数÷总数；stub 网关按实际返回记 |
-| Recall@5 / 引用准确率 / 拒答 | 用 Day03 固定评测集，不重标 |
+| 错误率 / Token 使用量 | 失败数÷总数；**Token 用量不适用**（`usage` 无 token 字段） |
+| Recall@5 / 拒答 | Day03 固定评测集，不重标 |
+| 引用 | **不出数字**：评测集无引用标注。改为 `quote_hash` 复核 + CIT-01/02，只报通过/不通过 |
 
-至少 3 轮；P95 用小样本不稳定，要同时给原始列表、中位数、最大值并说明局限。百分位用 nearest-rank，换工具时报告差异。
+三次运行、六个文件（基线与候选各 `_r1..r3`）。报告里两种口径都给：三轮各自的 p50/p95，以及合并后的 p50/p95。小样本 P95 不稳定，要同时给原始列表、中位数、最大值并说明局限。百分位用 nearest-rank，换工具时报告差异。两个门控变量只在测量的终端里设，**不写进 `.env`**。
 
 ### 9.3 优化候选（按本仓库实际瓶颈选）
 
@@ -456,21 +462,22 @@ curl -i http://127.0.0.1:8000/health
 |---|---|---|---|
 | **成员一** | 接口契约、身份与错误格式、请求追踪、安全回归 | FastAPI 集成 20 + 安全 | Day02 鉴权、Day03 引用 |
 | **成员二** | Web 页面与用户流程、前端状态机、演示脚本 | Web 15 | SSE 端点、jobs 接口 |
-| **成员三** | 性能基线与一项优化、质量安全回归、评测冻结 | 性能实验 15 | Day03 评测集与基线 |
+| **成员三** | 性能基线与一项优化、质量安全回归、评测冻结 | 性能实验 15 | Day03 评测集与基线；**成员四 M4-1（量 TTFT 需要 SSE）** |
 | **成员四** | SSE 事件协议、流式引用、取消传播与终态 | SSE/引用/取消 25（最重） | Day03 chat 管线 |
 | **成员五** | Celery 异步入库、Compose 改造、CI、E2E、9 份文档收口 | Compose 15 + 工程闭环 | 全员 |
 
 > 不强制按角色分工；人数不足可合并，但"SSE 终态"与"Celery 幂等"必须有明确负责人。
 
-### 10.1 任务卡（每人 5 张）
+### 10.1 任务卡（每人 5 张；M1-3 拆成 a/b，M4-6 为可选）
 
 #### 成员一 · 接口契约与安全
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M1-1 | 对照讲义 §4.1 核对现有接口路径、请求/响应结构，补 `request_id` 与 `X-Request-ID` 中间件 | `app/main.py`、`app/errors.py`、`tests/test_api_contract.py` | API-01～04 通过；错误体含 request_id | W1 |
+| M1-1 | 对照讲义 §4.1 核对现有接口路径与请求/响应结构，补 `request_id` 与 `X-Request-ID` 中间件，新增 `GET /healthz`（失败路径在端点内捕获，返回 503）与 500 兜底处理器 | `app/main.py`、`app/errors.py`、`tests/test_api_contract.py` | API-01～04 通过；七类错误响应（401/403/404/409/422/500/503）都带 request_id | W1 |
 | M1-2 | 身份链路复核：**HMAC 令牌**（`user_id.expire_at.signature`）→ Principal；伪造签名/过期令牌/请求体 `user_id` 一律拒绝 | 测试 + 报告 | 伪造一律 401/404，不以请求体构造身份 | W1 |
-| M1-3 | 跨工作区越权：KB、文档、引用、jobs、run | `tests/test_security.py` | SEC-01 通过；响应不含 B 标题/正文 | W2 |
+| M1-3a | 越权——现有资源（KB、文档、引用、`run`、会话），现在就能写；另加 **SEC-02：合法身份、角色不足，写操作 403、读操作 404** | `tests/test_security.py` | SEC-01、SEC-02 通过；响应不含 B 的标题/正文 | W1–W2 |
+| M1-3b | 越权——jobs：`GET /jobs/{id}`、`POST /jobs/{id}/retry`，等成员五的 jobs 接口 | `tests/test_security.py` | 跨工作区 404 不回显 error_message；无 `document:write` 调 retry → 403 | W2 |
 | M1-4 | 撤权后旧引用、删除后旧 chunk、版本切换后旧代次 | 与 M4-3 对接 | CIT-02 通过，404 且不回显原文 | W2 |
 | M1-5 | 安全汇总：API/SSE/缓存/引用四条泄露路径逐一取证 | `docs/Day04/07-质量安全回归报告.md`（合写） | 硬门槛 2、3 有证据 | W4 |
 
@@ -478,21 +485,21 @@ curl -i http://127.0.0.1:8000/health
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M2-1 | 静态页骨架：登录、工作区、KB 列表、上传、文档状态 | `frontend/index.html`、`styles.css` | 浏览器可打开并完成登录/建库 | W1 |
+| M2-1 | 静态页骨架：粘贴令牌、手填工作区 `id`、KB 列表、上传、文档状态 | `frontend/index.html`、`styles.css` | 浏览器可打开，粘贴令牌 + 填工作区后能建库 | W1 |
 | M2-2 | 问答区接入 SSE：`fetch` + 分帧解析 + `textContent` 追加 | `frontend/app.js` | 逐字显示，多行 data/UTF-8 跨块不乱码 | W2 |
-| M2-3 | 引用按钮 + 取消按钮 + 前端状态机 | `frontend/app.js` | 点引用二次授权；终态后按钮状态正确 | W2 |
-| M2-4 | 文档上传后轮询 `/jobs/{id}` 显示 processing→ready | `frontend/app.js` | 状态真实流转，失败可见 error_code | W3 |
+| M2-3 | 引用按钮 + 取消按钮 + 前端状态机 | `frontend/app.js` | 点引用用 `chunk_id`、二次授权；终态后按钮状态正确 | W2 |
+| M2-4 | 上传后用响应里的 `job_id` 轮询 `GET /jobs/{id}`：`queued`/`running` 显示处理中，`ready`/`failed` 为终态 | `frontend/app.js` | 状态真实流转，失败可见 error_code | W3 |
 | M2-5 | 演示脚本与页面截图、异机复现说明 | `docs/Day04/03-Web页面与用户流程.md`、`README.md` | 换机器按文档能打开页面 | W4 |
 
 #### 成员三 · 性能与回归
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M3-1 | 冻结 Day03 配置：commit、评测集哈希、语料、模型、top_k | `eval/baseline_config.yaml`（Day04 段） | 与 Day03 一致，不覆盖原文件 | W0 |
-| M3-2 | 跑 Day04 基线：至少 3 轮，记录原始耗时、p50/p95、TTFT | `eval/results/day04_baseline.json`、`docs/Day04/05-性能基线.md` | 数字可从 cases 重算 | W2 |
-| M3-3 | 瓶颈归因 + 选型：按 §9.3 适用性选一项，写清依据；Embedding/并发类如实标"不适用" | `docs/Day04/06-优化选型与前后对比.md` | 只改一个因素；另几项不做的理由 | W2 |
-| M3-4 | 实施优化 + 一键切回开关 + 同条件复测 | 代码 + `eval/results/day04_candidate.json` | 能一键回基线 | W3 |
-| M3-5 | 质量安全回归：Day03 评测集 + 越权/引用/版本 | `tests/test_perf_regression.py`、`docs/Day04/07-质量安全回归报告.md` | 退化如实记录，不瞒报 | W4 |
+| M3-1 | 冻结：评测集哈希、语料哈希、模型 stub、top_k、**两个 active 代次 ID**（commit 由 `run_eval.py` 自动记录） | `eval/baseline_config.yaml` 追加 `day04:` 顶层键 | 原九键不动；含代次 ID | W0 |
+| M3-2 | 跑 Day04 基线：三次运行 `--mode fusion`，记录 `latency_ms` 的 p50/p95（分轮 + 合并）、TTFT | `eval/results/day04_baseline_r1..r3.json`、`docs/Day04/05-性能基线.md` | 数字可从 cases 重算；SSE 未就绪时 TTFT 写 N/A | W2 |
+| M3-3 | 瓶颈归因 + 选型：`06` **只写前三节**（真实瓶颈 / 候选与理由 / 锁定版本），必须引用 M3-2 的实测数字；Embedding/并发类如实标"不适用" | `docs/Day04/06-优化选型与前后对比.md`（前三节） | 先量再选：检索在 TTFT 里占比不到 20% 就交"未改善、保留基线" | W2 |
+| M3-4 | 实施优化 + 环境变量开关（名字在 `06` 定，写明是否需重启）+ 同条件复测三次 + 回填 `06` 后六节 | 代码 + `eval/results/day04_candidate_r1..r3.json` | 评审现场能切回基线 | W3 |
+| M3-5 | 质量安全回归四条：Recall@5 逐题对比基线；引用 CIT-01/02；缓存安全（选了缓存才适用）；越权 404 不回显 | `tests/test_perf_regression.py`、`docs/Day04/07-质量安全回归报告.md` | 四条都有真实结果，退化如实记录 | W4 |
 
 #### 成员四 · SSE、引用与取消
 
@@ -500,19 +507,20 @@ curl -i http://127.0.0.1:8000/health
 |---|---|---|---|---|
 | M4-1 | 同一端点两种模式：`app/services/chat.py` 管线改造为事件生成器 + `app/api/conversations.py` 的 `_wants_stream`/`_sse`/`StreamingResponse` | 两个文件 | SSE 与 JSON 走同一事件流；门控在流式之前 | W1 |
 | M4-2 | 6 种事件 + `id: N`；终态恰好一次、之后无 token；abstained 时 token 为固定拒答文案 | `tests/test_chat_sse.py` | SSE-01/02/04 通过 | W2 |
-| M4-3 | citation 事件与引用二次授权：点击时重新查权限与 `quote_hash` | 与成员一对接 | CIT-01/02 通过 | W2 |
+| M4-3 | citation 事件与引用二次授权：点击时重新查权限与 `quote_hash`；**`chunk_id` 才是 `GET /citations/{cid}` 的入参** | 与成员一对接 | CIT-01/02 通过 | W2 |
 | M4-4 | 取消四层链路：cancel 接口 → 进程内标志 → 逐 token 检查 → 终态落库 | `tests/test_chat_sse.py`（取消用例直接驱动生成器） | SSE-03 通过；`GET /agent-runs/{id}` 为 cancelled | W3 |
 | M4-5 | 异常/超时/断网：stub 网关抛错得 `run_failed`，断网后终态可查；`budget` 按 stub 常量返回并注明未强制 | `docs/Day04/02-SSE事件协议与取消.md` | 不给无限"生成中"；SAFE-09 登记不瞒报 | W3 |
+| M4-6（可选） | 真实模型接入（`CHAT_PROVIDER=openai`），8 条接入条件见契约 B8；主线先用 stub 做通，拿不到 key 就不做 | `app/services/chat_gateway.py` | 默认与评测基线仍是 stub；配置了但不可用返回 `run_failed`，不静默回退 | W3 |
 
 #### 成员五 · Celery、部署与集成
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M5-1 | **迁移 005** + `IngestionJob` 仓储 + jobs 两条接口 | `migrations/005_ingestion_jobs.sql`、`app/repositories/jobs.py`、`app/api/jobs.py` | 可重复执行；401/404 正确；与 G4 用例分开 | W1 |
-| M5-2 | Celery app（`app/ingestion.py`）+ `enqueue_ingestion` + `ingest_document`（eager 先跑通） | `app/ingestion.py`、`app/services/ingestion_service.py`、`app/config.py` | 重复投递返回 `"reused"`，只有一个版本 | W2 |
-| M5-3 | 真实 worker 端到端 + 故障注入（停 Redis → 503 → retry → ready） | `tests/test_ingestion.py`、`tests/test_jobs_api.py` | `PYKNORA_TEST_REDIS=1` 下通过 | W3 |
-| M5-4 | `docker-compose.yml` 改造（保留 postgres，新增 redis 加固 + AOF）+ README 启动命令 + 部署文档 | `docker-compose.yml`、`.env.example`、`docs/Day04/04-部署说明与故障排查.md` | 另一组按文档能复现；不删卷；共享库纪律写入 | W2–W3 |
-| M5-5 | CI、全量回归、E2E、9 份文档汇总、硬门槛自查、评审演示 | `.github/workflows/ci.yml`、`docs/Day04/` | 全绿；6 条门槛逐条有证据 | W4 |
+| M5-1 | 迁移 005 ✅ 已合入；`jobs` 仓储 + `GET /jobs/{id}`、`POST /jobs/{id}/retry`；`scripts/issue_dev_token.py` | `app/repositories/jobs.py`、`app/api/jobs.py`、`scripts/issue_dev_token.py` | 可重复执行；401/403/404 正确；活跃任务 retry 幂等返回；与 G4 用例分开 | W1 |
+| M5-2 | Celery app（`app/ingestion.py`）+ `enqueue_ingestion` + `ingest_document`（包 `_index_new_version`）；导入与加新版本两条路径都建 job、**显式 commit 后**投递；eager 先跑通 | `app/ingestion.py`、`app/services/ingestion_service.py`、`pyproject.toml` + `uv.lock` | 重复投递返回 `"reused"`，只有一个版本；eager 下 Day02 现有测试不改就过 | W2 |
+| M5-3 | 真实 worker 端到端 + 故障注入（停 Redis → 503 → 起 Redis → retry → ready） | `tests/test_ingestion.py`、`tests/test_jobs_api.py` | `TEST_REDIS=1` 下通过 | W3 |
+| M5-4 | `docker-compose.yml` 改造（`db` 服务不动，新增 redis 加固 + AOF）+ 前端同源托管（`app/main.py`，等 M1-1 合入后）+ `.env.example` + README 启动命令 + 部署文档 | `docker-compose.yml`、`app/main.py`、`.env.example`、`docs/Day04/04-部署说明与故障排查.md` | 另一组按文档能复现；不删卷；共享库纪律写入 | W2–W3 |
+| M5-5 | CI（加 redis 服务容器、`TEST_REDIS=1`）、全量回归、E2E、9 份文档汇总、硬门槛自查、检查点 tag、评审演示 | `.github/workflows/ci.yml`、`docs/Day04/` | 全绿；6 条门槛逐条有证据 | W4 |
 
 ### 10.2 关键路径与并行关系
 
@@ -521,6 +529,7 @@ M5-1 迁移 005 ─→ M5-2 Celery（eager）─→ M5-3 真实 worker ─┐
                                                         ├─→ M2-4 前端状态 ─→ M5-5 E2E
 M4-1 SSE 端点 ─→ M4-2/3 事件与引用 ─→ M4-4 取消 ─────────┤
 M1-1 契约与 request_id ─→ M1-3/4 安全 ────────────────────┤
+M4-1 SSE 端点 ─┐（量 TTFT 需要）
 M3-1 冻结配置 ─→ M3-2 基线 ─→ M3-3/4 优化 ─→ M3-5 回归 ───┘
 M5-4 Compose 改造可并行（不依赖 SSE/Celery 完成）
 ```
@@ -587,7 +596,7 @@ app/api/jobs.py                  状态与重试
 app/api/agent_runs.py            已有，复用
 app/services/chat.py             管线事件流改造
 app/services/ingestion_service.py 任务业务逻辑
-app/repositories/jobs.py         IngestionJob SQL
+app/repositories/jobs.py         ingestion_jobs SQL
 app/config.py / errors.py        redis 配置、request_id
 frontend/                        原生静态页
 migrations/005_ingestion_jobs.sql
@@ -603,7 +612,7 @@ docker-compose.yml               改造：新增 redis
 | `tests/test_ingestion.py` | eager 幂等 + 真实 worker |
 | `tests/test_api_contract.py` | API-01～04 |
 | `tests/test_perf_regression.py` | 质量与安全回归 |
-| `eval/results/day04_baseline.json` / `day04_candidate.json` | 真实前后对照 |
+| `eval/results/day04_baseline_r1..r3.json` / `day04_candidate_r1..r3.json` | 真实前后对照，各三次运行 |
 
 ### 12.3 文档（`docs/Day04/`，9 份，带负责人）
 
@@ -632,7 +641,7 @@ docker-compose.yml               改造：新增 redis
 | 3 | 流式有明确结束或错误状态，不无限"生成中" | `test_chat_sse.py` 终态恰好一次；异常场景收到 `run_failed` |
 | 4 | 取消有服务端可查询的最终状态 | `POST /agent-runs/{id}/cancel` 后 `GET` 为 `cancelled` |
 | 5 | 按文档可复现启动，真实密钥不提交 | 另一组按 README 启动；gitleaks 全绿 |
-| 6 | 性能有前后真实数据与质量安全回归 | `results/` 两份 JSON + `06-优化选型与前后对比.md`；无改善也要说明 |
+| 6 | 性能有前后真实数据与质量安全回归 | `results/` 基线与候选各三轮 JSON + `06-优化选型与前后对比.md` + `07-质量安全回归报告.md`；无改善也要说明 |
 
 ### 必做集成用例（讲义 §10.2）
 
@@ -641,7 +650,7 @@ docker-compose.yml               改造：新增 redis
 ### 演示脚本（8 步）
 
 1. 展示运行中的 postgres/redis 容器、宿主机 API/worker 进程与健康检查；
-2. 打开页面，确认可信登录身份；
+2. 打开页面，粘贴令牌、填工作区 `id`；口头说明这是 Mock 身份入口；
 3. 建库，上传《员工手册v2》，看状态到 `ready`；
 4. 问发薪日，展示回答与引用（已接 SSE 则展示逐步输出）；
 5. 点引用看原文定位；
@@ -665,7 +674,7 @@ docker-compose.yml               改造：新增 redis
 | 项 | 约定 |
 |---|---|
 | 分支名 | `feature/day04-<模块>`，从 `dev` 切出，开工前 pull |
-| `dev` | 不设保护，可直推；push 前先 pull，CI 红 30 分钟内修或 revert |
+| `dev` | 不设保护，但**走 PR、CI 绿再合，不直推**；唯一例外是组长对 `docs/Day04/` 的纯文档修订；CI 红 30 分钟内修或 revert |
 | `master` | 保护：PR + `lint`/`test`/`gitleaks` + 分支最新；只接收 `dev` 整体合并 |
 | 禁止 | force push；`docker compose down -v` 当常规排错 |
 | 合并检查点 | 12:00、16:00，全量测试绿 + 分支最新 |
@@ -699,7 +708,7 @@ docker-compose.yml               改造：新增 redis
 
 | # | 风险 | 应对 |
 |---|---|---|
-| 1 | Celery + 前端 + SSE 三线并行，16:00 前跑不通 | 启用降级：保留同步入库 + 标注无 processing 状态，优先保 SSE/Web/Compose |
+| 1 | Celery + 前端 + SSE 三线并行，16:00 前跑不通 | 启用降级：API 以 `CELERY_TASK_ALWAYS_EAGER=1` 启动、不起 worker，前端标注"同步模式"，优先保 SSE/Web/Compose |
 | 2 | Redis AOF 与讲义 §7.5 示例冲突 | 以 Celery 教程为准，用 AOF everysec；在部署文档说明差异 |
 | 3 | 性能优化没有真实瓶颈 | 允许"未改善、保留基线"，如实解释测量 |
 | 4 | 静态前端异机复现失败（写死地址） | 只用相对路径；验收要求另一组按 README 复现 |
@@ -714,7 +723,11 @@ docker-compose.yml               改造：新增 redis
 
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
-| v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.8 | 2026-12-04 | **本地，待推送**。交叉检查后订正 9 处与契约不一致的措辞："登录"改为粘贴令牌（§一、演示脚本）；降级方式改为 eager 启动（§3.1、§十七）；结果文件名改 `_r1..r3`（§4.5、§12.2）；删去本仓库没有的 `X-Workspace-ID`（§6.2）；轮次与门控变量的说明（§9.2） |
+| v0.7 | 2026-12-04 | **本地，待推送**。把成员一到四的评审结论同步进执行计划：§4.2 接口表补两条上传路径、jobs retry 的幂等与 403、G4 联动；§4.3 补 500/503；§4.4 补 `chunk_id`、`message_id`、`usage.provider`、真实模型可选；§7 流程改为粘贴令牌 + 手填工作区；§10.1 成员一到四的任务卡按各自最新任务文件重写（M1-3 拆 a/b、M1-1 补 `/healthz` 与 500、M2-1/M2-3/M2-4、M3-3/4/5、M4-3，新增可选 M4-6） |
+| v0.6 | 2026-12-04 | **本地，待推送**。按成员五自身任务复核同步：§4.1 幂等键列名；§5.3 投递参数、任务本体改为调用现成的 `_index_new_version`、写明 `get_db()` 的提交点；§5.6 门控变量名；§8.3 `check_db` 14 张表、健康检查 `/healthz`；§10.1 成员五任务卡按契约 v1.7 重写；§14 `dev` 不直推（组长纯文档除外）。以 `00-波次0契约对齐.md` v1.7 为准 |
+| v0.5 | 2026-12-04 | **待推送**。按成员三《任务勘误清单》同步 6 处：§9.2 字段名 `latency_ms`、Token 用量不适用、引用不出数字；§4.5 `baseline_config.yaml` 追加顶层键；§10 依赖补 M4-1→M3-2、M3-1/M3-2 口径；§13 硬门槛 6 补 `07`。测量细则以 `00-波次0契约对齐.md` v1.6 §5 为准 |
 | v0.4 | 2026-12-04 | 订正 §4.3 错误体示例：code 用本仓库的小写 `not_found`，不是讲义的 `RESOURCE_NOT_FOUND` |
 | v0.3 | 2026-12-04 | 按契约 v1.2 订正一处事实错误：文档状态在 `document_versions.parse_status`，不在 `documents.status`（§4.1）。其余以 `00-波次0契约对齐.md` v1.2 为准 |
 | v0.2 | 2026-12-04 | **修订**（复核 Day03/12-04 实际仓库状态后纠正）：① 新迁移编号 004→**005**（004 已被 `004_day03_trgm.sql` 占用）；② 起点状态更新（417→**511** passed、`master=cf01724`/`dev=766a9c7`、检索四模式含 fusion 与 keyword_terms）；③ 启动命令换成本仓库真实命令（去掉参考仓库的 `pyknora-migrate`/`--locked`/`--all-packages`，改 psql 迁移 + `uv run`）；④ Celery app 定位统一定死 `app/ingestion.py`（与 `-A app.ingestion` 对应）；⑤ compose 任务从"新建"改为"改造现有 `docker-compose.yml`"（保留 postgres 服务与 `pyknora_pgdata` 卷，新增 redis 加固+AOF）；⑥ M1-2 身份链路改为 HMAC 令牌（本仓库无 JWT/session）；⑦ 任务体去掉 embedding/向量库（本仓库无），改为 解析→切片→写代次→切 active；⑧ SSE 增加"门控先于流式"与 abstained 文案约束；`budget` 定为 stub 展示值并登记 SAFE-09；已知缺口清单补 SAFE-09；⑨ 新增 §5.8 G4 与 jobs retry 的边界；⑩ §9.3 候选表标注 Embedding/并发类不适用、新增检索缓存候选与三条既有事实；⑪ 病句（§七 前端路径）与错别字（团长→组长）修复；⑫ 共享库纪律写入 §5.6/§8.2；⑬ 骨架清单与 `app/` 实际文件对齐（无 `migrate.py`、`docker-compose.yml` 已有） |
+| v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |

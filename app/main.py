@@ -15,6 +15,7 @@ from app.api import (
     conversations,
     documents,
     generations,
+    jobs,
     knowledge_bases,
     search,
     workspaces,
@@ -71,6 +72,7 @@ app.include_router(citations.router)
 app.include_router(generations.router)
 app.include_router(conversations.router)
 app.include_router(agent_runs.router)
+app.include_router(jobs.router)
 
 
 @app.get("/health")
