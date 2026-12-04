@@ -177,7 +177,7 @@ PyKnora/
 │   ├── test_perf_regression.py         待建 → 质量与安全回归（成员三）
 │   └── （既有 Day02/Day03 全部 511 条测试）
 ├── eval/
-│   ├── rag_eval_set.json / baseline_config.yaml   已有（冻结，不得覆盖）
+│   ├── rag_eval_set.json / baseline_config.yaml   已有（只追加 `day04:` 顶层键，原键不动）
 │   ├── results/day04_baseline.json                 待建（成员三）
 │   └── results/day04_candidate.json                待建（成员三）
 └── docs/Day04/                          待建 → 9 份（组长成员五汇总）
@@ -410,11 +410,12 @@ curl -i http://127.0.0.1:8000/health
 |---|---|
 | 文档解析耗时 | 文件提交到解析完成，不含排队时要注明 |
 | Embedding 吞吐 | **不适用**（本仓库无 embedding），表格里如实写"不适用" |
-| 检索 P50/P95 | 用 `run_eval.py` 的 `elapsed_ms`，至少 3 轮 |
+| 检索 P50/P95 | 用 `run_eval.py` 的 `latency_ms`，至少 3 轮（三次运行，`_r1..r3`） |
 | 问答 TTFT | HTTP 请求发出到首个 `token` 事件 |
 | 问答总耗时 | 请求发出到终态事件 |
-| 错误率 / Token 使用量 | 失败数÷总数；stub 网关按实际返回记 |
-| Recall@5 / 引用准确率 / 拒答 | 用 Day03 固定评测集，不重标 |
+| 错误率 / Token 使用量 | 失败数÷总数；**Token 用量不适用**（`usage` 无 token 字段） |
+| Recall@5 / 拒答 | Day03 固定评测集，不重标 |
+| 引用 | **不出数字**：评测集无引用标注。改为 `quote_hash` 复核 + CIT-01/02，只报通过/不通过 |
 
 至少 3 轮；P95 用小样本不稳定，要同时给原始列表、中位数、最大值并说明局限。百分位用 nearest-rank，换工具时报告差异。
 
@@ -456,7 +457,7 @@ curl -i http://127.0.0.1:8000/health
 |---|---|---|---|
 | **成员一** | 接口契约、身份与错误格式、请求追踪、安全回归 | FastAPI 集成 20 + 安全 | Day02 鉴权、Day03 引用 |
 | **成员二** | Web 页面与用户流程、前端状态机、演示脚本 | Web 15 | SSE 端点、jobs 接口 |
-| **成员三** | 性能基线与一项优化、质量安全回归、评测冻结 | 性能实验 15 | Day03 评测集与基线 |
+| **成员三** | 性能基线与一项优化、质量安全回归、评测冻结 | 性能实验 15 | Day03 评测集与基线；**成员四 M4-1（量 TTFT 需要 SSE）** |
 | **成员四** | SSE 事件协议、流式引用、取消传播与终态 | SSE/引用/取消 25（最重） | Day03 chat 管线 |
 | **成员五** | Celery 异步入库、Compose 改造、CI、E2E、9 份文档收口 | Compose 15 + 工程闭环 | 全员 |
 
@@ -488,8 +489,8 @@ curl -i http://127.0.0.1:8000/health
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M3-1 | 冻结 Day03 配置：commit、评测集哈希、语料、模型、top_k | `eval/baseline_config.yaml`（Day04 段） | 与 Day03 一致，不覆盖原文件 | W0 |
-| M3-2 | 跑 Day04 基线：至少 3 轮，记录原始耗时、p50/p95、TTFT | `eval/results/day04_baseline.json`、`docs/Day04/05-性能基线.md` | 数字可从 cases 重算 | W2 |
+| M3-1 | 冻结：评测集哈希、语料哈希、模型 stub、top_k、**两个 active 代次 ID**（commit 由 `run_eval.py` 自动记录） | `eval/baseline_config.yaml` 追加 `day04:` 顶层键 | 原九键不动；含代次 ID | W0 |
+| M3-2 | 跑 Day04 基线：三次运行 `--mode fusion`，记录 `latency_ms` 的 p50/p95（分轮 + 合并）、TTFT | `eval/results/day04_baseline_r1..r3.json`、`docs/Day04/05-性能基线.md` | 数字可从 cases 重算；SSE 未就绪时 TTFT 写 N/A | W2 |
 | M3-3 | 瓶颈归因 + 选型：按 §9.3 适用性选一项，写清依据；Embedding/并发类如实标"不适用" | `docs/Day04/06-优化选型与前后对比.md` | 只改一个因素；另几项不做的理由 | W2 |
 | M3-4 | 实施优化 + 一键切回开关 + 同条件复测 | 代码 + `eval/results/day04_candidate.json` | 能一键回基线 | W3 |
 | M3-5 | 质量安全回归：Day03 评测集 + 越权/引用/版本 | `tests/test_perf_regression.py`、`docs/Day04/07-质量安全回归报告.md` | 退化如实记录，不瞒报 | W4 |
@@ -521,6 +522,7 @@ M5-1 迁移 005 ─→ M5-2 Celery（eager）─→ M5-3 真实 worker ─┐
                                                         ├─→ M2-4 前端状态 ─→ M5-5 E2E
 M4-1 SSE 端点 ─→ M4-2/3 事件与引用 ─→ M4-4 取消 ─────────┤
 M1-1 契约与 request_id ─→ M1-3/4 安全 ────────────────────┤
+M4-1 SSE 端点 ─┐（量 TTFT 需要）
 M3-1 冻结配置 ─→ M3-2 基线 ─→ M3-3/4 优化 ─→ M3-5 回归 ───┘
 M5-4 Compose 改造可并行（不依赖 SSE/Celery 完成）
 ```
@@ -632,7 +634,7 @@ docker-compose.yml               改造：新增 redis
 | 3 | 流式有明确结束或错误状态，不无限"生成中" | `test_chat_sse.py` 终态恰好一次；异常场景收到 `run_failed` |
 | 4 | 取消有服务端可查询的最终状态 | `POST /agent-runs/{id}/cancel` 后 `GET` 为 `cancelled` |
 | 5 | 按文档可复现启动，真实密钥不提交 | 另一组按 README 启动；gitleaks 全绿 |
-| 6 | 性能有前后真实数据与质量安全回归 | `results/` 两份 JSON + `06-优化选型与前后对比.md`；无改善也要说明 |
+| 6 | 性能有前后真实数据与质量安全回归 | `results/` 基线与候选各三轮 JSON + `06-优化选型与前后对比.md` + `07-质量安全回归报告.md`；无改善也要说明 |
 
 ### 必做集成用例（讲义 §10.2）
 
@@ -715,6 +717,7 @@ docker-compose.yml               改造：新增 redis
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.5 | 2026-12-04 | **待推送**。按成员三《任务勘误清单》同步 6 处：§9.2 字段名 `latency_ms`、Token 用量不适用、引用不出数字；§4.5 `baseline_config.yaml` 追加顶层键；§10 依赖补 M4-1→M3-2、M3-1/M3-2 口径；§13 硬门槛 6 补 `07`。测量细则以 `00-波次0契约对齐.md` v1.6 §5 为准 |
 | v0.4 | 2026-12-04 | 订正 §4.3 错误体示例：code 用本仓库的小写 `not_found`，不是讲义的 `RESOURCE_NOT_FOUND` |
 | v0.3 | 2026-12-04 | 按契约 v1.2 订正一处事实错误：文档状态在 `document_versions.parse_status`，不在 `documents.status`（§4.1）。其余以 `00-波次0契约对齐.md` v1.2 为准 |
 | v0.2 | 2026-12-04 | **修订**（复核 Day03/12-04 实际仓库状态后纠正）：① 新迁移编号 004→**005**（004 已被 `004_day03_trgm.sql` 占用）；② 起点状态更新（417→**511** passed、`master=cf01724`/`dev=766a9c7`、检索四模式含 fusion 与 keyword_terms）；③ 启动命令换成本仓库真实命令（去掉参考仓库的 `pyknora-migrate`/`--locked`/`--all-packages`，改 psql 迁移 + `uv run`）；④ Celery app 定位统一定死 `app/ingestion.py`（与 `-A app.ingestion` 对应）；⑤ compose 任务从"新建"改为"改造现有 `docker-compose.yml`"（保留 postgres 服务与 `pyknora_pgdata` 卷，新增 redis 加固+AOF）；⑥ M1-2 身份链路改为 HMAC 令牌（本仓库无 JWT/session）；⑦ 任务体去掉 embedding/向量库（本仓库无），改为 解析→切片→写代次→切 active；⑧ SSE 增加"门控先于流式"与 abstained 文案约束；`budget` 定为 stub 展示值并登记 SAFE-09；已知缺口清单补 SAFE-09；⑨ 新增 §5.8 G4 与 jobs retry 的边界；⑩ §9.3 候选表标注 Embedding/并发类不适用、新增检索缓存候选与三条既有事实；⑪ 病句（§七 前端路径）与错别字（团长→组长）修复；⑫ 共享库纪律写入 §5.6/§8.2；⑬ 骨架清单与 `app/` 实际文件对齐（无 `migrate.py`、`docker-compose.yml` 已有） |
