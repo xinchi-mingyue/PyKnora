@@ -40,7 +40,8 @@ logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------- 动作词表
 #
-# **只有这 6 个**，来源为讲义 §7.3 示例，契约 A4.1 已签字（v0.3）。
+# **原本这 6 个**，来源为讲义 §7.3 示例，契约 A4.1 已签字（v0.3）；
+# 第 7 个 `member:manage` 由 Day02 遗留 N1 的契约补充记录在案。
 # 契约原文："不得自行发明新名字"，需要新增时走契约修订（全组同意 + 留痕）。
 #
 #   kb:read         查看知识库、检索           （D1 第 2、8 条）
@@ -49,11 +50,12 @@ logger = logging.getLogger(__name__)
 #   document:read   查看文档与版本、打开引用   （D1 第 6、7、9 条）
 #   document:write  导入 / 删除文档            （D1 第 5、10 条）
 #   index:activate  激活 / 回滚索引代次
+#   member:manage   查看 / 邀请 / 调整 / 移出工作区成员（Day02 遗留 N1 补充，仅 admin）
 
 READ_ACTIONS: Final[frozenset[str]] = frozenset({"kb:read", "document:read"})
 
 WRITE_ACTIONS: Final[frozenset[str]] = frozenset(
-    {"kb:write", "kb:delete", "document:write", "index:activate"}
+    {"kb:write", "kb:delete", "document:write", "index:activate", "member:manage"}
 )
 
 # 契约 A3（= 讲义 §7.2 课堂角色与权限矩阵）。
@@ -67,6 +69,7 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
             "document:read",
             "document:write",
             "index:activate",
+            "member:manage",
         }
     ),
     "contributor": frozenset(

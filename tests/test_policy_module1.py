@@ -72,7 +72,11 @@ def temp_workspace():
 
 
 def test_action_vocabulary_matches_contract():
-    """动作词表就是契约 A4.1 的 6 个，不能多也不能少。"""
+    """动作词表就是契约 A4.1 的 6 个 + N1 补充的 1 个，不能多也不能少。
+
+    第 7 个 `member:manage` 是 Day02 遗留 N1（成员管理）新增的，
+    变更记录见 docs/Day05/00-Day02遗留补齐契约.md §2；除此之外不许再发明动作名。
+    """
     assert READ_ACTIONS | WRITE_ACTIONS == {
         "kb:read",
         "kb:write",
@@ -80,6 +84,7 @@ def test_action_vocabulary_matches_contract():
         "document:read",
         "document:write",
         "index:activate",
+        "member:manage",
     }
     assert READ_ACTIONS & WRITE_ACTIONS == frozenset()
 
@@ -94,13 +99,15 @@ def test_action_vocabulary_matches_contract():
         ("admin", "document:read", True),
         ("admin", "document:write", True),
         ("admin", "index:activate", True),
-        # contributor：能建能写，不能删库、不能切代次
+        ("admin", "member:manage", True),
+        # contributor：能建能写，不能删库、不能切代次、不能管人
         ("contributor", "kb:read", True),
         ("contributor", "kb:write", True),
         ("contributor", "kb:delete", False),
         ("contributor", "document:read", True),
         ("contributor", "document:write", True),
         ("contributor", "index:activate", False),
+        ("contributor", "member:manage", False),
         # reader：只读
         ("reader", "kb:read", True),
         ("reader", "kb:write", False),
@@ -108,6 +115,7 @@ def test_action_vocabulary_matches_contract():
         ("reader", "document:read", True),
         ("reader", "document:write", False),
         ("reader", "index:activate", False),
+        ("reader", "member:manage", False),
     ],
 )
 def test_role_matrix(role, action, allowed):

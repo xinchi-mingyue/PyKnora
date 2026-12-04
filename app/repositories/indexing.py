@@ -132,7 +132,7 @@ def list_searchable_documents(
         return cur.fetchall()
 
 
-_SEARCH_MODES = ("keyword", "keyword_terms", "trgm", "fusion")
+_SEARCH_MODES = ("keyword", "keyword_terms", "trgm", "fusion", "hybrid")
 
 # keyword：整句子串匹配，按 chunk_no 排序——与 Day02 行为逐字一致。
 # 注意这是"可用性基线"，不是"相关性排序"：自然语言问句几乎不会原样出现在正文里。
@@ -367,6 +367,113 @@ def _fusion_terms(
     return _pick_terms(scored, top_terms)
 
 
+def _embedding_enabled() -> bool:
+    from app.services import embedding  # 延迟导入：只有 hybrid 才会走到这里
+
+    return embedding.is_enabled()
+
+
+def _embed_query(query: str) -> list[float] | None:
+    from app.services import embedding
+
+    return embedding.embed_query(query)
+
+
+# ---------------------------------------------------------------- hybrid（Day02 遗留 N4）
+#
+# 字面 + 语义两路各取前 N 个候选，再合并打分：
+#
+#   score = w_lex × 字面分 + w_vec × max(余弦相似度, 0)
+#
+#   字面分与 fusion 完全同一个公式（w1×词命中率 + w2×整句相似度），落在 [0,1]；
+#   余弦相似度对 nomic-embed-text 的归一化输出落在 [-1,1]，负值按 0 计。
+#   没进某一路候选的片段，那一路记 0——不是"没算"，是"没排进前 N"。
+#
+# 三条不变式：
+# 1. **先限定范围，再检索**（红线）：两路候选都从同一个 scope CTE 里取，
+#    scope 的 WHERE 就是"当前代次 + 未删除文档的当前版本"。越权不可能发生，
+#    因为两路看到的是同一份授权范围，不存在"向量分支忘了加过滤"的写法。
+# 2. **没有向量不是错误**：embedding 为 NULL 的片段进不了 vec 路，只靠字面分；
+#    查询向量拿不到时（未启用 / ollama 没开）vec 路为空，结果退化成 fusion。
+# 3. 不走 HNSW 索引：scope 被两路引用，PostgreSQL 会把它物化，索引选不上。
+#    当前 240 行规模下无所谓；数据量上来后要改成两路各自带 WHERE 直接查原表。
+
+HYBRID_CANDIDATES = 50  # 每一路取多少个候选
+HYBRID_W_LEX = 0.8  # 字面分权重
+HYBRID_W_VEC = 0.2  # 语义分权重（实测取值，见下方说明）
+#
+# 权重是实测出来的，不是拍的（eval/results/day05_hybrid_weight_sweep.json，nomic-embed-text，45 题评测集）：
+#     w_vec  0.0   0.1   0.2   0.3   0.4   0.5
+#     Recall 0.914 0.914 0.914 0.857 0.829 0.800      （fusion 基线 0.914）
+#     改写组  0.9   0.8   0.8   0.7   0.7   0.6
+# 在这套语料上语义分**没有带来召回提升**：0.2 是不拉低总召回的最大权重，再大就单调变差。
+# 所以 hybrid 是可选模式，不是问答链路的默认模式；默认权重取 0.8 / 0.2。
+
+# 有词时的字面路：命中任一词即可进候选，按融合分排序
+_HYBRID_LEX_TERMS = """
+    lex AS (
+        SELECT s.id,
+               %(w1)s * (
+                   (SELECT count(*)
+                      FROM unnest(%(patterns)s::text[]) AS p
+                     WHERE s.content ILIKE p)::float8
+                   / %(term_count)s::float8
+               )
+               + %(w2)s * similarity(s.content, %(query)s) AS lscore
+          FROM scope s
+         WHERE s.content ILIKE ANY(%(patterns)s::text[])
+         ORDER BY lscore DESC, s.chunk_no, s.id
+         LIMIT %(candidate_k)s
+    ),
+"""
+
+# 抽词失败时的字面退化：不要求命中任何词，直接按整句相似度排序（与 fusion 的退化口径一致）
+_HYBRID_LEX_FALLBACK = """
+    lex AS (
+        SELECT s.id,
+               similarity(s.content, %(query)s) AS lscore
+          FROM scope s
+         ORDER BY lscore DESC, s.chunk_no, s.id
+         LIMIT %(candidate_k)s
+    ),
+"""
+
+_HYBRID_SEARCH_SQL = """
+    WITH scope AS (
+        SELECT c.id, c.generation_id, c.document_version_id,
+               c.chunk_no, c.content, c.source_position, c.embedding
+          FROM indexed_chunks c
+         WHERE c.generation_id::text = %(generation_id)s
+           AND c.document_version_id::text = ANY(%(version_ids)s)
+    ),
+%(lex)s
+    vec AS (
+        SELECT s.id,
+               1 - (s.embedding <=> %(query_vector)s::vector) AS vscore
+          FROM scope s
+         WHERE s.embedding IS NOT NULL
+         ORDER BY s.embedding <=> %(query_vector)s::vector, s.id
+         LIMIT %(candidate_k)s
+    )
+    SELECT s.id::text, s.generation_id::text, s.document_version_id::text,
+           s.chunk_no, s.content, s.source_position,
+           %(w_lex)s * coalesce(l.lscore, 0)
+           + %(w_vec)s * greatest(coalesce(v.vscore, 0), 0) AS score
+      FROM scope s
+      LEFT JOIN lex l ON l.id = s.id
+      LEFT JOIN vec v ON v.id = s.id
+     WHERE l.id IS NOT NULL OR v.id IS NOT NULL
+     ORDER BY score DESC, s.chunk_no, s.id
+     LIMIT %(top_k)s
+"""
+
+
+def _hybrid_sql(terms: list[str]) -> str:
+    """有词 → 关键词召回；抽词失败 → 整句相似度召回。"""
+    lex = _HYBRID_LEX_TERMS if terms else _HYBRID_LEX_FALLBACK
+    return _HYBRID_SEARCH_SQL.replace("%(lex)s", lex.strip())
+
+
 def search_chunks(
     conn: Connection,
     generation_id: str,
@@ -378,17 +485,27 @@ def search_chunks(
     fusion_top_terms: int = FUSION_TOP_TERMS,
     fusion_w1: float = FUSION_W1,
     fusion_w2: float = FUSION_W2,
+    query_vector: Sequence[float] | None = None,
+    hybrid_w_lex: float = HYBRID_W_LEX,
+    hybrid_w_vec: float = HYBRID_W_VEC,
+    candidate_k: int = HYBRID_CANDIDATES,
 ) -> list[IndexedChunk]:
-    """在指定代次 + 授权文档当前版本范围内检索（今天不接向量检索）。
+    """在指定代次 + 授权文档当前版本范围内检索。
 
     参数
         mode: "keyword"（默认）整句子串 ILIKE + 按 chunk_no 排序，与 Day02 完全一致；
               "keyword_terms" 用同一套抽词做 OR 召回，按命中词数/词数排序，
                             不依赖 pg_trgm；抽词失败时退化为整句 ILIKE；
               "trgm" 按 pg_trgm 相似度降序，并返回真实分数；
-              "fusion" 先抽低 df 关键词召回，再按 w1×词命中率 + w2×整句相似度排序。
+              "fusion" 先抽低 df 关键词召回，再按 w1×词命中率 + w2×整句相似度排序；
+              "hybrid" 字面（fusion 同款分数）与向量（余弦）两路各取候选后加权合并
+                       （Day02 遗留 N4，见 _HYBRID_SEARCH_SQL 上方说明）。
         min_score: 对 trgm / fusion 生效的分数下限。默认 0.0 等于不过滤
                    （两种分数都落在 [0,1]，不会为负）。
+        query_vector: hybrid 专用的查询向量。不传且 embedding 已启用时在这里现算；
+                     未启用或算不出来时向量一路为空，hybrid 退化成 fusion。
+                     测试可以直接注入向量，不依赖本机 ollama。
+        hybrid_w_lex / hybrid_w_vec / candidate_k: hybrid 的可调参数，同样不暴露到 HTTP。
         fusion_top_terms / fusion_w1 / fusion_w2: fusion 的可调参数，默认值即
                    docs/Day03/01-优化选型.md §7.1 给出的起步值；HTTP 层不暴露，
                    只供离线 A/B 调参使用。
@@ -403,15 +520,14 @@ def search_chunks(
         "全是虚词/标点"或"候选词在语料里一个都没有"时，融合分无从算起。
         退化保证 fusion 在坏输入下不劣于 trgm，也不会返回空列表。
 
-    为什么不做向量检索：
-        仓库没有 embedding 基础设施，Day03 明确不接（见 docs/Day03/00-开工约定.md）。
+    为什么 hybrid 不改 fusion：
+        fusion 的分数与 EVIDENCE_MIN_SCORE=0.13 是绑定校准的，改 fusion 的公式
+        等于悄悄移动所有已有评测和演示的前提。新能力开新模式，旧模式逐字不动。
     """
     if not document_version_ids:
         return []
     if mode not in _SEARCH_MODES:
-        raise ValueError(
-            f"未知检索模式：{mode!r}，只支持 keyword / keyword_terms / trgm / fusion"
-        )
+        raise ValueError(f"未知检索模式：{mode!r}，只支持 {' / '.join(_SEARCH_MODES)}")
 
     params: dict[str, Any] = {
         "generation_id": generation_id,
@@ -460,6 +576,33 @@ def search_chunks(
             sql = _TRGM_SEARCH_SQL
             params["query"] = query
             params["min_score"] = min_score
+    elif mode == "hybrid":
+        terms = _fusion_terms(
+            conn,
+            generation_id,
+            document_version_ids,
+            query,
+            fusion_top_terms,
+            FUSION_MAX_DF_RATIO,
+        )
+        if query_vector is None and _embedding_enabled():
+            query_vector = _embed_query(query)
+        sql = _hybrid_sql(terms)
+        params["query"] = query
+        if terms:
+            params["patterns"] = [f"%{term}%" for term in terms]
+            params["term_count"] = len(terms)
+            params["w1"] = fusion_w1
+            params["w2"] = fusion_w2
+        params["w_lex"] = hybrid_w_lex
+        params["w_vec"] = hybrid_w_vec
+        params["candidate_k"] = candidate_k
+        # psycopg 不认识 Python list → vector：按 pgvector 的文本字面量传，由 SQL 里的 ::vector 转换
+        params["query_vector"] = (
+            "[" + ",".join(repr(float(x)) for x in query_vector) + "]"
+            if query_vector is not None
+            else None
+        )
     else:
         sql = _KEYWORD_SEARCH_SQL
         params["pattern"] = f"%{query}%"

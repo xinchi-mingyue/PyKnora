@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "model": "nomic-embed-text",
+    "weights": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "paraphrased_ids": [
+      "Q26",
+      "Q27",
+      "Q28",
+      "Q29",
+      "Q30",
+      "Q41",
+      "Q42",
+      "Q43",
+      "Q44",
+      "Q45"
+    ],
+    "note": "p50 只计仓储层 SQL 与查询向量化的耗时，不含 HTTP；fusion 行不含向量化，hybrid 行含一次本机 ollama 调用"
+  },
+  "rows": [
+    {
+      "mode": "fusion",
+      "w_lex": 1.0,
+      "w_vec": 0.0,
+      "recall_at_5": 0.9143,
+      "top1": 23,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.92,
+          "top1": 19,
+          "total": 25,
+          "fail": [
+            "Q17",
+            "Q20"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.9,
+          "top1": 4,
+          "total": 10,
+          "fail": [
+            "Q28"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 10.67
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 1.0,
+      "w_vec": 0.0,
+      "recall_at_5": 0.9143,
+      "top1": 23,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.92,
+          "top1": 19,
+          "total": 25,
+          "fail": [
+            "Q17",
+            "Q20"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.9,
+          "top1": 4,
+          "total": 10,
+          "fail": [
+            "Q28"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 77.79
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 0.9,
+      "w_vec": 0.1,
+      "recall_at_5": 0.9143,
+      "top1": 22,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.96,
+          "top1": 18,
+          "total": 25,
+          "fail": [
+            "Q20"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.8,
+          "top1": 4,
+          "total": 10,
+          "fail": [
+            "Q26",
+            "Q28"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 83.1
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 0.8,
+      "w_vec": 0.2,
+      "recall_at_5": 0.9143,
+      "top1": 22,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.96,
+          "top1": 18,
+          "total": 25,
+          "fail": [
+            "Q20"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.8,
+          "top1": 4,
+          "total": 10,
+          "fail": [
+            "Q26",
+            "Q28"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 74.36
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 0.7,
+      "w_vec": 0.3,
+      "recall_at_5": 0.8571,
+      "top1": 20,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.92,
+          "top1": 17,
+          "total": 25,
+          "fail": [
+            "Q20",
+            "Q21"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.7,
+          "top1": 3,
+          "total": 10,
+          "fail": [
+            "Q26",
+            "Q28",
+            "Q45"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 86.67
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 0.6,
+      "w_vec": 0.4,
+      "recall_at_5": 0.8286,
+      "top1": 20,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.88,
+          "top1": 17,
+          "total": 25,
+          "fail": [
+            "Q16",
+            "Q20",
+            "Q21"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.7,
+          "top1": 3,
+          "total": 10,
+          "fail": [
+            "Q26",
+            "Q28",
+            "Q45"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 78.89
+    },
+    {
+      "mode": "hybrid",
+      "w_lex": 0.5,
+      "w_vec": 0.5,
+      "recall_at_5": 0.8,
+      "top1": 19,
+      "groups": {
+        "original": {
+          "recall_at_5": 0.88,
+          "top1": 17,
+          "total": 25,
+          "fail": [
+            "Q16",
+            "Q20",
+            "Q21"
+          ]
+        },
+        "paraphrased": {
+          "recall_at_5": 0.6,
+          "top1": 2,
+          "total": 10,
+          "fail": [
+            "Q26",
+            "Q28",
+            "Q41",
+            "Q45"
+          ]
+        }
+      },
+      "p50_ms_repository_only": 73.63
+    }
+  ]
+}

@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import errors
 from app.api import (
     agent_runs,
+    auth,
     citations,
     conversations,
     documents,
@@ -130,6 +131,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     )
 
 
+app.include_router(auth.router)
 app.include_router(workspaces.router)
 app.include_router(knowledge_bases.router)
 app.include_router(documents.router)
