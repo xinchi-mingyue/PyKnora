@@ -90,6 +90,12 @@ def _purge(conn: psycopg.Connection) -> None:
             (kb,),
         )
         conn.execute("DELETE FROM index_generations WHERE kb_id = %s::uuid", (kb,))
+        # 入库任务记录外键指向版本，必须排在删版本之前（Day04）
+        conn.execute(
+            "DELETE FROM ingestion_jobs WHERE document_id IN "
+            "(SELECT id FROM documents WHERE kb_id = %s::uuid)",
+            (kb,),
+        )
         conn.execute(
             "DELETE FROM document_versions WHERE document_id IN "
             "(SELECT id FROM documents WHERE kb_id = %s::uuid)",

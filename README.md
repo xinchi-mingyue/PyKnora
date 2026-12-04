@@ -106,10 +106,11 @@ postgresql://postgres:pyknora123@localhost:5433/pyknora
 
 > `.env` 由 `app/config.py` 在启动时自动加载（只补充、不覆盖已有环境变量），不需要额外的 `--env-file` 参数。
 
-**启动数据库**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
+**启动基础设施**（Docker Compose：PostgreSQL 复用已有卷 `pyknora_pgdata`，Day04 新增 Redis 作 Celery broker）：
 
 ```bash
-docker compose up -d
+docker compose up -d                      # db + redis
+docker compose ps                         # 两个都应是 healthy
 ```
 
 **应用迁移**（`migrations/` 按编号顺序执行，均可重复执行）：
@@ -139,18 +140,34 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # dev 当前期望 511 passed，0 skipped，0 xfailed
+uv run pytest -q              # dev 当前期望 533 passed, 1 skipped
 ```
+
+> 那 1 条 skipped 是 `tests/test_ingestion.py::test_real_worker_end_to_end`：
+> 它要起真实 Celery worker，需要 Redis，受 `TEST_REDIS=1` 门控。本机没设就跳过（正常）；
+> CI 里设了 `TEST_REDIS=1` 且带 redis 服务容器，所以每次都真跑。
+> 本机想真跑：`docker compose up -d redis`，再设 `TEST_REDIS=1` 和 `REDIS_URL`。
 
 > 旧的 2 条 xfail（代次切换/回滚的 HTTP 入口）已随契约 v0.4 关闭，当前 **0 xfailed**。
 > 跑 lint / 覆盖率前先装 CI 工具：`uv sync --group ci`。
 
-**启动服务**：
+**启动服务**（两个进程，各开一个终端）：
 
 ```bash
+# 终端 1：API
 uv run uvicorn app.main:app --port 8000
-# 浏览器或 curl 访问 http://127.0.0.1:8000/health → {"status":"ok"}
+# 浏览器或 curl 访问 http://127.0.0.1:8000/health  → {"status":"ok"}（纯存活探针）
+#                      http://127.0.0.1:8000/healthz → {"status":"ok","database":"ok"}（含数据库就绪）
+
+# 终端 2：Celery worker（Windows 必须 --pool=solo，默认的 prefork 池依赖 fork）
+uv run celery -A app.ingestion worker --pool=solo --loglevel=info
 ```
+
+> **不启动 worker 也能上传**：此时 API 需以 `CELERY_TASK_ALWAYS_EAGER=1` 启动，
+> 任务在投递处同步执行完，不需要 Redis。这是课堂降级方案，前端要如实标注"同步模式"。
+>
+> API 与 worker 必须看到同一个原文目录。默认都是仓库下的 `storage/`；
+> 若用 `DOCUMENT_STORAGE_ROOT` 改过，两边要设成同一个值。
 
 **关停**：
 
