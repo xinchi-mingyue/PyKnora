@@ -69,8 +69,18 @@ C. 不判权限。require() 在路由层调。
         不带 generation_id 过滤：带上了就只删当前代次，回滚一次内容全回来。
         2A 在删除四步的第 ② 步调它，交接件见 docs/Day02/08-2B交接单.md。
 
-（Day04 起不再有空壳函数：建索引的实际入口是
- `app/services/document_versions.py::_index_new_version`，导入 / 加版本 / G4 三处都调它。）
+已删除（2026-12-04，Day04 交接 P1 清理）：
+    def process_version(conn, *, version_id, parsed_text, filename,
+                        generation_id=None) -> dict
+    曾是给 2A 的入口空壳，调用即抛 NotImplementedError。删它的依据：
+    ① 全仓库零调用点（app/ tests/ scripts/ 三次 grep，只有定义本身）；
+    ② 它承诺的职责已由真实链路承担——上传走
+       app/services/ingestion_service.py::run_ingestion → document_versions._index_new_version，
+       后者会自己建/激活代次并 mark_version_status("ready")，与 process_version
+       "代次由调用方给、不写 parse_status" 的契约**方向相反**，硬接会造出第三套入口；
+    ③ 契约 v1.7 与 09-遗留问题与Day5交接.md 均登记"空壳不动"，交接清单把清理
+       列为 P1，本次按"删掉"选项执行。
+    它的失败文案字典 FAILURE_REASONS 保留（见下文），落库归 2A 时仍可用。
 
 ================================================================================
 配套的纯函数（归属本文件还是拆成独立模块，等阶段 1 开工时定）
@@ -101,17 +111,20 @@ TODO（按 09-成员三-开发计划.md 的顺序，不许跳步）
 [x] T3-08 decide() 三态判定 → 本文件 decide()，测试 tests/test_decide.py
 [x] T3-09 index_version() 幂等写入 + 切分为空则抛 → 本文件 index_version()
 [x] T3-10 幂等测试（自建数据 + 事务回滚，不复用 conftest 的 doc_a/ver_a）→ tests/test_indexing_db.py
-[-] T3-17 process_version() 回传结构 —— Day04 删除：该空壳零调用，实际入口是
-        document_versions._index_new_version（导入 / 加版本 / G4 三处都调它）
+[x] T3-17 process_version() —— 改为**删除**而非实现（2026-12-04）：零调用点，
+        职责由 ingestion_service.run_ingestion + document_versions._index_new_version 承担
 [x] T3-18 delete_document_chunks() 供 2A 在删除四步的第 ② 步调用
 [ ] T3-19 PDF / DOCX / HTML（前置：B1 接口能收文件、B2 文件有落点）
 
 本文件 2026-12-01 20:20 建立骨架；2026-12-01 21:45 补上 decide() 与 Decision；
 2026-12-01 22:10 补上 index_version() 与 IndexWriteError；
 2026-12-02 10:10 补上 delete_document_chunks()；
-2026-12-02 17:50 补上 process_version() 签名空壳与 FAILURE_REASONS 文案字典；
-2026-12-04 删除 process_version() 空壳：零调用，留着只会让人误以为它是入口。
-"""
+2026-12-02 17:50 补上 process_version() 签名空壳与 FAILURE_REASONS 文案字典。
+process_version 调用抛 NotImplementedError——这是刻意的，不允许"函数在但返回假值"，
+更不允许"函数在但悄悄写 parse_status"。
+2026-12-04 17:05 删除 process_version()（Day04 交接 P1）。它从未被调用，
+真实链路已由 ingestion_service.run_ingestion 承担；保留"函数在但永远失败"
+只会让后来者以为这条口子还等着接。FAILURE_REASONS 保留。"""
 
 from __future__ import annotations
 
@@ -301,7 +314,9 @@ def decide(conn, document_id: str, content_sha256: str) -> Decision:
 # 这种不一致，没有任何地方会报错。
 _CHUNK_KEYS = ("max_chars", "overlap", "min_chars")
 
-# "当前这套规则"的默认值。建索引时必须显式传它（不给默认参数，避免"以为换了规则其实没换"）。
+# "当前这套规则"的默认值。真实链路由 document_versions._index_new_version
+# 显式传它给 index_version()；index_version 自己不给默认值，就是为了让
+# "忘了传"变成 TypeError 而不是静默用这组数。
 # ⚠️ 改这三个数等于改所有新文档的切分口径。正确做法是新建一代（G2），
 #    不是改这个常量——改了它，历史片段和它就不是同一套规则，却还挂在同一个
 #    config_fingerprint 下。
@@ -532,6 +547,13 @@ def delete_document_chunks(conn, document_id: str) -> int:
 # document_versions.parse_status（契约 B1 第 3 条，落库动作归 2A）。
 # 单独定成常量而不是散在分支里，是为了让 2A 能直接 import 去渲染页面提示，
 # 也为了测试能逐条断言"每个状态都有话可说"。
+#
+# 现状（2026-12-04）：本模块当前**没有**任何地方引用它——曾经唯一的消费者
+# process_version() 已删除，真实链路改由
+# app/services/ingestion_service.py::run_ingestion → document_versions._index_new_version
+# 承担。字典本身保留，因为它是 2A 落库时写 error_message 要用的文案来源
+# （见 Day02/09-版本处理交接单.md），删掉等于把 5 条中文文案散回各处。
+# 若后续确认无人使用，可以连这张表一起删——它不含任何逻辑，删除零风险。
 FAILURE_REASONS = {
     "unsupported_format": "文件格式暂不支持（当前支持 TXT / Markdown / PDF / DOCX / HTML）",
     "empty_content": "文档没有可索引的正文内容（PDF 可能是扫描件，需要 OCR）",

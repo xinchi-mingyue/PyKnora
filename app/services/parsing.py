@@ -86,8 +86,15 @@ _UNSUPPORTED = {".doc", ".rtf", ".odt", ".xlsx"}
 class ParseError(ValueError):
     """解析失败的基类。
 
-    消息是给人看的中文短句，会经 document_versions 落进失败原因字段，
-    不做堆栈透出。
+    消息是给人看的中文短句，不做堆栈透出——worker 兜底捕获后原样写到两处：
+    `ingestion_jobs.error_message`（`GET /jobs/{id}` 会直接回给前端）与
+    `document_versions.failure_reason`。所以这里写"文件可能已损坏"这种人话，
+    而不是 `ValueError: invalid literal` 那种。
+
+    继承关系本身还决定错误码：`ingestion_service.error_code_for()` 按**类型**
+    映射 `ingestion_jobs.error_code` —— 本类 → `corrupted_file`，
+    `UnsupportedFormat` → `unsupported_format`，`EmptyDocument` → `empty_content`。
+    新增子类必须同步补那条映射，否则会落到兜底的 `indexing_failed`。
     """
 
 
