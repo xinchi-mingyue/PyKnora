@@ -1,0 +1,26 @@
+{
+  "ws_a": {
+    "workspace_id": "aaaaaaaa-0000-4000-8000-0000000000a1",
+    "kb_id": "cccccccc-0000-4000-8000-0000000000a1",
+    "user_id": "bbbbbbbb-0000-4000-8000-0000000000a1"
+  },
+  "ws_b": {
+    "workspace_id": "aaaaaaaa-0000-4000-8000-0000000000a2",
+    "kb_id": "cccccccc-0000-4000-8000-0000000000a2",
+    "user_id": "bbbbbbbb-0000-4000-8000-0000000000a2"
+  },
+  "documents": [
+    {
+      "name": "员工手册v2.md",
+      "document_id": "4e39b726-6e50-4738-82ad-1eebaf7021bf",
+      "version_id": "ca619327-508a-4526-9b28-700d8312993d",
+      "sha256": "723cacb158beec364902609b9caeb4743b373caa0b402ce0e0523ec58a95aabc"
+    },
+    {
+      "name": "基本财务管理制度.md",
+      "document_id": "840dbfe4-b4ad-4f0f-bc27-302f38cef5c1",
+      "version_id": "d935df74-15a2-47e9-9e84-9e6e4fee5d09",
+      "sha256": "19175740d6954792c419bef3aefcdadf6d51cff5da2a167ca82abb955a750362"
+    }
+  ]
+}

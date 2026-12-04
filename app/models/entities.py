@@ -106,3 +106,6 @@ class IndexedChunk:
     # PDF/DOCX/HTML 另带 "source_kind":"extracted" 与 "page"/"para"/"block"，
     # 因为这三格式的偏移回不到原文件（提取后的文本与字节无线性关系）。
     source_position: str
+    # 检索分数（M3-1）。keyword 模式为 None——ILIKE 命中没有"相似度"含义，
+    # 不编造一个 1.0；trgm 模式为 similarity(content, query)，取值 [0, 1]。
+    score: float | None = None
