@@ -126,6 +126,24 @@ async def list_documents(
 
 
 @router.get(
+    "/documents/{did}",
+    summary="文档详情（Day04 补 G5）",
+)
+async def get_document(
+    did: UUID,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> dict:
+    """Day02 遗留 G5：联调时看不到单文档状态，只能翻列表。
+
+    归属从库里查，不信任 URL；已删除文档统一 404（`get_document_or_404` 的口径）。
+    """
+    document: Document = document_service.get_document_or_404(conn, str(did))
+    await require(principal, document.workspace_id, "document:read")
+    return document_service.get_document_detail(conn, str(did))
+
+
+@router.get(
     "/documents/{did}/versions",
     summary="查看文档版本历史（契约 D1 #7）",
 )

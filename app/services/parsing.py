@@ -86,7 +86,7 @@ _UNSUPPORTED = {".doc", ".rtf", ".odt", ".xlsx"}
 class ParseError(ValueError):
     """解析失败的基类。
 
-    消息是给人看的中文短句，会经 process_version 直接进 error 字段，
+    消息是给人看的中文短句，会经 document_versions 落进失败原因字段，
     不做堆栈透出。
     """
 

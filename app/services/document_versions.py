@@ -501,6 +501,16 @@ def get_document_or_404(conn: Connection, document_id: str) -> Document:
     return document
 
 
+def get_document_detail(conn: Connection, document_id: str) -> dict:
+    """Day04 补 G5：单文档详情。状态用与列表一致的对外口径（processing → pending）。"""
+    detail = document_repo.get_document_detail(conn, document_id)
+    if detail is None:
+        raise errors.not_found("文档不存在")
+    if detail.get("latest_status"):
+        detail["latest_status"] = _public_status(detail["latest_status"])
+    return detail
+
+
 def delete_document(conn: Connection, document: Document) -> None:
     """契约附录 A（缺口 G3）：单文档删除，按 B4 四步走。
 
