@@ -96,20 +96,22 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 
 | # | 方法 & 路径 | 行为 | 最低角色 |
 |---|---|---|---|
-| 1 | `GET /healthz` | 存活 + 数据库就绪 | 无 |
+| 1 | `GET /healthz` | 存活 + 数据库就绪；数据库不可达返回 503。现有 `GET /health` 不动 | 无 |
 | 2 | `POST /conversations/{cid}/messages`（扩展） | `stream:true` + `Accept: text/event-stream` → SSE；否则 JSON | 成员 |
 | 3 | `GET /jobs/{job_id}` | 轮询入库状态（带工作区校验） | 成员 |
-| 4 | `POST /jobs/{job_id}/retry` | 失败/卡死任务重投，走同一 `_enqueue_or_fail`；`queued/running` 且 `updated_at` 超 10 分钟视为卡死可重投 | 成员（写权限） |
+| 4 | `POST /jobs/{job_id}/retry` | 失败/卡死任务重投，走同一投递函数；`queued/running` 且 `updated_at` 超 10 分钟视为卡死；活跃任务与 `ready` 幂等返回当前状态 | `document:write`（角色不足 403） |
 | 5 | `GET /agent-runs/{run_id}` | 查询运行状态（Day03 已有） | 运行发起人 |
 | 6 | `POST /agent-runs/{run_id}/cancel` | 取消运行（Day03 已有） | 运行发起人 |
+| 7 | `POST /workspaces/{wid}/knowledge-bases/{kid}/documents`（扩展） | 导入新文档：登记 job、显式 commit 后投递，202 响应新增 `job_id` | `document:write` |
+| 8 | `POST /documents/{did}/versions`（扩展） | 加新版本：同上，响应新增 `job_id` | `document:write` |
 
-**安全约束**：`job_id` 与 `run_id` 都必须校验归属，非本人/跨工作区统一 404；引用打开仍走 Day03 的二次授权与 `quote_hash` 复核。
+**安全约束**：`job_id` 与 `run_id` 都必须校验归属，非本人/跨工作区统一 404；合法身份但角色不足时，写操作 403、读操作 404（SEC-02）；引用打开仍走 Day03 的二次授权与 `quote_hash` 复核。
 
-**与 G4 的关系**：`POST /documents/{did}/retry`（G4，Day02 补债）重试的是**文档版本索引构建**（当前 failed 版本，同步执行）；`POST /jobs/{id}/retry` 重试的是 **Celery 异步任务投递**。两者并存：G4 处理"版本构建失败"，jobs 处理"队列丢消息/broker 故障"。文档写清，测试分开。
+**与 G4 的关系**：`POST /documents/{did}/retry`（G4，Day02 补债）重试的是**文档版本索引构建**（当前 failed 版本，同步执行）；`POST /jobs/{id}/retry` 重试的是 **Celery 异步任务投递**。两者并存，互不替代；G4 成功后把该版本的 job 同步置 `ready`。文档写清，测试分开。
 
 ### 4.3 统一错误格式与请求追踪
 
-沿用现有 `{"code": "...", "message": "..."}`，新增 `request_id` 字段与 `X-Request-ID` 响应头：
+沿用现有 `{"code": "...", "message": "..."}`，新增 `request_id` 字段与 `X-Request-ID` 响应头，新增 500 `internal_error` 兜底处理器与 503 `dependency_unavailable`（所有 code 一律小写）：
 
 ```
 中间件：取 X-Request-ID（须匹配安全模式），否则生成 UUID4 → 写入 request.state → 响应回填
@@ -124,9 +126,9 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 |---|---|---|
 | `run_started` | `run_id`、`conversation_id`、`budget` | 显示进行中，启用取消按钮 |
 | `token` | `text` | 用 `textContent` 追加，不按 HTML 解析 |
-| `citation` | `citation_id`、`evidence_rank`、`document_id`、`chunk_id`、`kb_id`、`title` | 展示可点击来源 |
-| `run_completed` | `run_id`、`status`（completed/abstained）、`usage` | 结束读取 |
-| `run_failed` | `run_id`、`error{code,message,retryable}` | 显示错误并结束 |
+| `citation` | `citation_id`、`evidence_rank`、`document_id`、`chunk_id`、`kb_id`、`title` | 展示可点击来源。**点击时用 `chunk_id`**——`GET /citations/{cid}` 的 `cid` 是 `chunk_id`，`citation_id` 仅审计 |
+| `run_completed` | `run_id`、`status`（completed/abstained）、`usage`（含 `provider`）、`message_id` | 结束读取 |
+| `run_failed` | `run_id`、`error{code,message}` | 显示错误并结束 |
 | `run_cancelled` | `run_id`、`status` | 标记已取消 |
 
 **严格约束**：
@@ -134,7 +136,8 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 - 每条事件带递增 `id: N`；
 - **证据门控在流式开始之前执行**（Day03 顺序不变：`_retrieve` → `evidence.gate()` → 生成）：门控判 abstained 时，`token` 只发固定拒答文案，然后 `run_completed(status=abstained)`；检索证据本身不推送，受限资料不进事件流；
 - 引用在 `run_completed` 前完成落库校验，失败则整体降级 `abstained`；
-- `budget` 字段本期**固定返回 stub 常量**（`{"max_duration_seconds":90,"max_output_tokens":2048,"max_evidence":8}`），仅作展示——**SAFE-09 仍未实现**（无逐 token 预算检查），在 `09-遗留问题` 登记，不得写成分页/超时已生效。
+- `budget` 字段本期**固定返回 stub 常量**（`{"max_duration_seconds":90,"max_output_tokens":2048,"max_evidence":8}`），仅作展示——**SAFE-09 仍未实现**（无逐 token 预算检查），在 `09-遗留问题` 登记，不得写成预算已生效；
+- 真实模型是**可选项**（`CHAT_PROVIDER=openai`），8 条接入条件见契约 B8；默认与评测基线始终是 stub。
 
 ### 4.5 骨架清单（开工前先对照）
 
@@ -327,7 +330,7 @@ queued → running → ready
 
 页面最少包含：当前身份/工作区、知识库列表、上传入口与文档状态、问答框、回答区、引用区、取消按钮、错误提示。不做复杂 UI。
 
-**必须打通的流程**：登录 → 进入工作区 → 建/选知识库 → 上传文档（显示 `processing → ready`）→ 提问（逐字显示）→ 点击引用打开原文（服务端重新授权）→ 取消并查状态。
+**必须打通的流程**：粘贴令牌 → 填工作区 `id` → 建/选知识库 → 上传文档（用 `job_id` 轮询 `GET /jobs/{id}`，`queued`/`running` 显示处理中）→ 提问（逐字显示）→ 点击引用打开原文（用 `chunk_id`，服务端重新授权）→ 取消并查状态。
 
 **前端状态机**：`idle → running → completed/failed/cancelled/abstained`；终态后禁用发送、启用重试；错误状态清晰展示，不允许无限"生成中"。
 
@@ -463,15 +466,16 @@ curl -i http://127.0.0.1:8000/healthz
 
 > 不强制按角色分工；人数不足可合并，但"SSE 终态"与"Celery 幂等"必须有明确负责人。
 
-### 10.1 任务卡（每人 5 张）
+### 10.1 任务卡（每人 5 张；M1-3 拆成 a/b，M4-6 为可选）
 
 #### 成员一 · 接口契约与安全
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M1-1 | 对照讲义 §4.1 核对现有接口路径、请求/响应结构，补 `request_id` 与 `X-Request-ID` 中间件 | `app/main.py`、`app/errors.py`、`tests/test_api_contract.py` | API-01～04 通过；错误体含 request_id | W1 |
+| M1-1 | 对照讲义 §4.1 核对现有接口路径与请求/响应结构，补 `request_id` 与 `X-Request-ID` 中间件，新增 `GET /healthz`（失败路径在端点内捕获，返回 503）与 500 兜底处理器 | `app/main.py`、`app/errors.py`、`tests/test_api_contract.py` | API-01～04 通过；七类错误响应（401/403/404/409/422/500/503）都带 request_id | W1 |
 | M1-2 | 身份链路复核：**HMAC 令牌**（`user_id.expire_at.signature`）→ Principal；伪造签名/过期令牌/请求体 `user_id` 一律拒绝 | 测试 + 报告 | 伪造一律 401/404，不以请求体构造身份 | W1 |
-| M1-3 | 跨工作区越权：KB、文档、引用、jobs、run | `tests/test_security.py` | SEC-01 通过；响应不含 B 标题/正文 | W2 |
+| M1-3a | 越权——现有资源（KB、文档、引用、`run`、会话），现在就能写；另加 **SEC-02：合法身份、角色不足，写操作 403、读操作 404** | `tests/test_security.py` | SEC-01、SEC-02 通过；响应不含 B 的标题/正文 | W1–W2 |
+| M1-3b | 越权——jobs：`GET /jobs/{id}`、`POST /jobs/{id}/retry`，等成员五的 jobs 接口 | `tests/test_security.py` | 跨工作区 404 不回显 error_message；无 `document:write` 调 retry → 403 | W2 |
 | M1-4 | 撤权后旧引用、删除后旧 chunk、版本切换后旧代次 | 与 M4-3 对接 | CIT-02 通过，404 且不回显原文 | W2 |
 | M1-5 | 安全汇总：API/SSE/缓存/引用四条泄露路径逐一取证 | `docs/Day04/07-质量安全回归报告.md`（合写） | 硬门槛 2、3 有证据 | W4 |
 
@@ -479,10 +483,10 @@ curl -i http://127.0.0.1:8000/healthz
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M2-1 | 静态页骨架：登录、工作区、KB 列表、上传、文档状态 | `frontend/index.html`、`styles.css` | 浏览器可打开并完成登录/建库 | W1 |
+| M2-1 | 静态页骨架：粘贴令牌、手填工作区 `id`、KB 列表、上传、文档状态 | `frontend/index.html`、`styles.css` | 浏览器可打开，粘贴令牌 + 填工作区后能建库 | W1 |
 | M2-2 | 问答区接入 SSE：`fetch` + 分帧解析 + `textContent` 追加 | `frontend/app.js` | 逐字显示，多行 data/UTF-8 跨块不乱码 | W2 |
-| M2-3 | 引用按钮 + 取消按钮 + 前端状态机 | `frontend/app.js` | 点引用二次授权；终态后按钮状态正确 | W2 |
-| M2-4 | 文档上传后轮询 `/jobs/{id}` 显示 processing→ready | `frontend/app.js` | 状态真实流转，失败可见 error_code | W3 |
+| M2-3 | 引用按钮 + 取消按钮 + 前端状态机 | `frontend/app.js` | 点引用用 `chunk_id`、二次授权；终态后按钮状态正确 | W2 |
+| M2-4 | 上传后用响应里的 `job_id` 轮询 `GET /jobs/{id}`：`queued`/`running` 显示处理中，`ready`/`failed` 为终态 | `frontend/app.js` | 状态真实流转，失败可见 error_code | W3 |
 | M2-5 | 演示脚本与页面截图、异机复现说明 | `docs/Day04/03-Web页面与用户流程.md`、`README.md` | 换机器按文档能打开页面 | W4 |
 
 #### 成员三 · 性能与回归
@@ -491,9 +495,9 @@ curl -i http://127.0.0.1:8000/healthz
 |---|---|---|---|---|
 | M3-1 | 冻结：评测集哈希、语料哈希、模型 stub、top_k、**两个 active 代次 ID**（commit 由 `run_eval.py` 自动记录） | `eval/baseline_config.yaml` 追加 `day04:` 顶层键 | 原九键不动；含代次 ID | W0 |
 | M3-2 | 跑 Day04 基线：三次运行 `--mode fusion`，记录 `latency_ms` 的 p50/p95（分轮 + 合并）、TTFT | `eval/results/day04_baseline_r1..r3.json`、`docs/Day04/05-性能基线.md` | 数字可从 cases 重算；SSE 未就绪时 TTFT 写 N/A | W2 |
-| M3-3 | 瓶颈归因 + 选型：按 §9.3 适用性选一项，写清依据；Embedding/并发类如实标"不适用" | `docs/Day04/06-优化选型与前后对比.md` | 只改一个因素；另几项不做的理由 | W2 |
-| M3-4 | 实施优化 + 一键切回开关 + 同条件复测 | 代码 + `eval/results/day04_candidate.json` | 能一键回基线 | W3 |
-| M3-5 | 质量安全回归：Day03 评测集 + 越权/引用/版本 | `tests/test_perf_regression.py`、`docs/Day04/07-质量安全回归报告.md` | 退化如实记录，不瞒报 | W4 |
+| M3-3 | 瓶颈归因 + 选型：`06` **只写前三节**（真实瓶颈 / 候选与理由 / 锁定版本），必须引用 M3-2 的实测数字；Embedding/并发类如实标"不适用" | `docs/Day04/06-优化选型与前后对比.md`（前三节） | 先量再选：检索在 TTFT 里占比不到 20% 就交"未改善、保留基线" | W2 |
+| M3-4 | 实施优化 + 环境变量开关（名字在 `06` 定，写明是否需重启）+ 同条件复测三次 + 回填 `06` 后六节 | 代码 + `eval/results/day04_candidate_r1..r3.json` | 评审现场能切回基线 | W3 |
+| M3-5 | 质量安全回归四条：Recall@5 逐题对比基线；引用 CIT-01/02；缓存安全（选了缓存才适用）；越权 404 不回显 | `tests/test_perf_regression.py`、`docs/Day04/07-质量安全回归报告.md` | 四条都有真实结果，退化如实记录 | W4 |
 
 #### 成员四 · SSE、引用与取消
 
@@ -501,9 +505,10 @@ curl -i http://127.0.0.1:8000/healthz
 |---|---|---|---|---|
 | M4-1 | 同一端点两种模式：`app/services/chat.py` 管线改造为事件生成器 + `app/api/conversations.py` 的 `_wants_stream`/`_sse`/`StreamingResponse` | 两个文件 | SSE 与 JSON 走同一事件流；门控在流式之前 | W1 |
 | M4-2 | 6 种事件 + `id: N`；终态恰好一次、之后无 token；abstained 时 token 为固定拒答文案 | `tests/test_chat_sse.py` | SSE-01/02/04 通过 | W2 |
-| M4-3 | citation 事件与引用二次授权：点击时重新查权限与 `quote_hash` | 与成员一对接 | CIT-01/02 通过 | W2 |
+| M4-3 | citation 事件与引用二次授权：点击时重新查权限与 `quote_hash`；**`chunk_id` 才是 `GET /citations/{cid}` 的入参** | 与成员一对接 | CIT-01/02 通过 | W2 |
 | M4-4 | 取消四层链路：cancel 接口 → 进程内标志 → 逐 token 检查 → 终态落库 | `tests/test_chat_sse.py`（取消用例直接驱动生成器） | SSE-03 通过；`GET /agent-runs/{id}` 为 cancelled | W3 |
 | M4-5 | 异常/超时/断网：stub 网关抛错得 `run_failed`，断网后终态可查；`budget` 按 stub 常量返回并注明未强制 | `docs/Day04/02-SSE事件协议与取消.md` | 不给无限"生成中"；SAFE-09 登记不瞒报 | W3 |
+| M4-6（可选） | 真实模型接入（`CHAT_PROVIDER=openai`），8 条接入条件见契约 B8；主线先用 stub 做通，拿不到 key 就不做 | `app/services/chat_gateway.py` | 默认与评测基线仍是 stub；配置了但不可用返回 `run_failed`，不静默回退 | W3 |
 
 #### 成员五 · Celery、部署与集成
 
@@ -717,6 +722,7 @@ docker-compose.yml               改造：新增 redis
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.7 | 2026-12-04 | **本地，待推送**。把成员一到四的评审结论同步进执行计划：§4.2 接口表补两条上传路径、jobs retry 的幂等与 403、G4 联动；§4.3 补 500/503；§4.4 补 `chunk_id`、`message_id`、`usage.provider`、真实模型可选；§7 流程改为粘贴令牌 + 手填工作区；§10.1 成员一到四的任务卡按各自最新任务文件重写（M1-3 拆 a/b、M1-1 补 `/healthz` 与 500、M2-1/M2-3/M2-4、M3-3/4/5、M4-3，新增可选 M4-6） |
 | v0.6 | 2026-12-04 | **本地，待推送**。按成员五自身任务复核同步：§4.1 幂等键列名；§5.3 投递参数、任务本体改为调用现成的 `_index_new_version`、写明 `get_db()` 的提交点；§5.6 门控变量名；§8.3 `check_db` 14 张表、健康检查 `/healthz`；§10.1 成员五任务卡按契约 v1.7 重写；§14 `dev` 不直推（组长纯文档除外）。以 `00-波次0契约对齐.md` v1.7 为准 |
 | v0.5 | 2026-12-04 | **待推送**。按成员三《任务勘误清单》同步 6 处：§9.2 字段名 `latency_ms`、Token 用量不适用、引用不出数字；§4.5 `baseline_config.yaml` 追加顶层键；§10 依赖补 M4-1→M3-2、M3-1/M3-2 口径；§13 硬门槛 6 补 `07`。测量细则以 `00-波次0契约对齐.md` v1.6 §5 为准 |
 | v0.4 | 2026-12-04 | 订正 §4.3 错误体示例：code 用本仓库的小写 `not_found`，不是讲义的 `RESOURCE_NOT_FOUND` |
