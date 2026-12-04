@@ -60,6 +60,12 @@ def _purge_kb(kb_id: str) -> None:
             "    SELECT id FROM documents WHERE kb_id = %s))",
             (kb_id,),
         )
+        # ②' 删入库任务记录（Day04）：外键指向版本，必须排在③之前
+        cur.execute(
+            "DELETE FROM ingestion_jobs WHERE document_id IN "
+            "(SELECT id FROM documents WHERE kb_id = %s)",
+            (kb_id,),
+        )
         # ③ 删索引代次与文档版本
         cur.execute("DELETE FROM index_generations WHERE kb_id = %s", (kb_id,))
         cur.execute(

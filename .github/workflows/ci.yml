@@ -49,10 +49,25 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      # Day04：异步入库 broker。让真实 worker 端到端用例在 CI 里始终运行，
+      # 而不是本地那样因缺 Redis 被 skip。
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       # CI 里数据库就是 localhost:5432（不是本地开发的 5433）
       DATABASE_URL: postgresql://postgres:pyknora123@localhost:5432/pyknora
       AUTH_SECRET: ci-test-secret
+      REDIS_URL: redis://127.0.0.1:6379/0
+      # 1 = 真实 worker 端到端用例要跑（tests/test_ingestion.py）
+      TEST_REDIS: "1"
 
     steps:
       - uses: actions/checkout@v4

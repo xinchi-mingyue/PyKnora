@@ -17,9 +17,9 @@
 # ============================================================================
 
 meta:
-  version: v1.1
+  version: v1.2
   created_at: "2026-12-03T17:26:00+08:00"
-  updated_at: "2026-12-03T19:20:00+08:00"
+  updated_at: "2026-12-04T15:32:00+08:00"
   owner: 成员三
   supersedes: v1.0
   change_note: >
@@ -27,6 +27,11 @@ meta:
     （run_eval.py 写着「--mode trgm 尚未实现，本轮按 keyword 跑」），
     三份结果实际是工作区未提交时跑的，不可追溯。v1.1 改为三份结果共同的
     真实提交 65c2308，并补 fusion 模式与结果条目。
+
+    v1.2（2026-12-04）：追加 day04: 顶层键，冻结 Day04 实验输入（评测集 /
+    三段语料 / stub / top_k / 两个 active 代次 / 统一 fusion）；retrieval
+    补 keyword_terms 的 modes、ordering、score_semantics 三处，并更正
+    min_score 的生效范围。原九键结构未动。
 
 # ---------------------------------------------------------------------------
 # 代码版本
@@ -105,16 +110,18 @@ seed:
 # ---------------------------------------------------------------------------
 retrieval:
   endpoint: POST /workspaces/{wid}/knowledge-bases/{kid}/search
-  modes: [keyword, trgm, fusion]
+  modes: [keyword, keyword_terms, trgm, fusion]
   default_mode: keyword          # 不传 mode 时的行为，等于 Day02 原状
   top_k: 5
-  min_score: 0.0                 # 只对 trgm 生效；0.0 等于不过滤
+  min_score: 0.0                 # trgm / fusion / keyword_terms 生效；keyword 不生效。0.0 等于不过滤
   ordering:
     keyword: chunk_no            # 原样保留，未改
+    keyword_terms: score DESC, chunk_no, id
     trgm: score DESC, chunk_no, id
     fusion: score DESC, chunk_no, id
   score_semantics:
     keyword: null                # ILIKE 命中没有相似度含义，不编造 1.0
+    keyword_terms: "命中词数 / 词数，值域 [0,1]；抽词失败退化为整句 ILIKE，此时无相似度含义"
     trgm: "[0,1] 的 pg_trgm similarity 实数"
     fusion: "0.6×(命中词数/词数) + 0.4×similarity，值域 [0,1]"
   fusion_params:                 # M3-4 实参，改动必须重跑 A/B
@@ -173,6 +180,60 @@ results:
       reason: >
         meta.dataset_sha256 = df41707c…，与当前数据集 f3012893… 不符；
         meta.commit = 1d1148a。这份结果不是在当前数据集上跑出来的，不构成证据。
+
+# ---------------------------------------------------------------------------
+# Day04 冻结条件（M3-1，契约 v1.7 §5 E1）
+#   本块只记"输入"。结果不写在这里——去 eval/results/day04_*.json 与
+#   docs/Day04/05-性能基线.md。
+#   代码 commit 不在此人工冻结：run_eval.py 每次运行把实际 HEAD 写入
+#   meta.commit，报告里回填即可（W0 手填的 SHA 到 W2 必然过期）。
+# ---------------------------------------------------------------------------
+day04:
+  contract: docs/Day04/00-波次0契约对齐.md §5 E1（v1.7）
+  frozen_at: "2026-12-04T15:32:00+08:00"
+
+  dataset:
+    path: eval/rag_eval_set.json
+    sha256: f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c
+    total: 45                 # answer 35 / deny 5 / abstain 5
+
+  corpus:                     # 与顶层 corpus.files 逐条一致；任一处变即视为语料被改
+    - name: 员工手册v1.md
+      sha256: e0ff204b5354d0256d8ea0063ae8d82783503500304706a443761b9b8e9ba348
+    - name: 员工手册v2.md
+      sha256: 723cacb158beec364902609b9caeb4743b373caa0b402ce0e0523ec58a95aabc
+    - name: 基本财务管理制度.md
+      sha256: 19175740d6954792c419bef3aefcdadf6d51cff5da2a167ca82abb955a750362
+
+  model: stub                 # 与顶层 environment.generation_model 一致
+  top_k: 5                    # 与 run_eval.py 内硬编码的 top_k 一致，改一处必须改两处
+  retrieval_mode: fusion      # 基线与候选统一；keyword 只作对照，不进退化判定
+
+  index_generations:          # 评测库两个 active 代次；切代次 = 换候选集
+    kb_a: b50bb0f9-8dd1-4a84-b8fe-34f9e7323476   # 137 片段
+    kb_b: add34bc0-7b0b-45a9-aca2-2a4f576efa78   # 88 片段
+    chunks: 225               # 137 + 88，按代次查得，不是整库总数
+  chunks_query: >
+    select count(*) from indexed_chunks
+    where generation_id in (select id from index_generations where kb_id::text like 'cccccccc%');
+  env_note: 运行环境同顶层 environment；另需已应用 migrations/005_ingestion_jobs.sql
+
+  rounds: 3                   # run_eval.py 无 --rounds：三次运行 = 三个文件
+  expected_outputs:
+    baseline:
+      - eval/results/day04_baseline_r1.json
+      - eval/results/day04_baseline_r2.json
+      - eval/results/day04_baseline_r3.json
+    candidate:
+      - eval/results/day04_candidate_r1.json
+      - eval/results/day04_candidate_r2.json
+      - eval/results/day04_candidate_r3.json
+
+  caveat: >
+    重建 seed 后两个代次 ID 会变（seed_state.json 每次生成新 UUID），
+    片段数可能仍是 225 但内容已不同——此时必须重查代次并更新本块，
+    否则基线与候选不在同一候选集上。跨机器复现以本块的
+    dataset.sha256 + corpus[].sha256 + index_generations.chunks 三件为准。
 
 # ---------------------------------------------------------------------------
 # 校验（改完任何一项，逐条跑一遍）

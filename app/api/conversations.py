@@ -1,15 +1,19 @@
-"""Day03 会话与消息接口。
+"""Day03/Day04 会话与消息接口。
 
-权限顺序：
+权限顺序（不变）：
     认证 → 查会话归属（仅创建者可读写）→ 对每个绑定 KB 查真实 workspace_id
     → require(kb:read) → 业务
 
-不把受限片段交给模型：检索只发生在会话绑定的 KB 集合内，且每个 KB 都重新判权。
+Day04 新增（契约 B1）：
+    同一端点两种模式 —— `stream=true` 且 `Accept` 含 `text/event-stream` 时返回 SSE，
+    其他情况返回 Day03 的同步 JSON。两种模式消费**同一个**事件生成器。
 """
 
+import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import StreamingResponse
 from psycopg import Connection
 from pydantic import BaseModel, Field
 
@@ -24,6 +28,9 @@ from app.services import knowledge_bases as kb_service
 
 router = APIRouter(prefix="", tags=["conversations"])
 
+# SSE 响应头（契约 B1）：禁用缓存与反向代理缓冲
+_SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
 
 class ConversationCreate(BaseModel):
     kb_ids: list[UUID] = Field(default_factory=list)
@@ -32,6 +39,20 @@ class ConversationCreate(BaseModel):
 
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    #: 省略或 false 时行为与 Day03 完全一致（契约 B1）
+    stream: bool = False
+
+
+def _wants_stream(request: Request, body: MessageCreate) -> bool:
+    """两个条件同时满足才走 SSE：请求体 stream=true 且 Accept 含 text/event-stream。"""
+    accept = request.headers.get("accept") or ""
+    return bool(body.stream) and "text/event-stream" in accept.lower()
+
+
+def _sse(event: chat_service.RunEvent, sequence: int) -> str:
+    """线上格式（契约 B2）：id 递增、单行 JSON、空行结束。"""
+    payload = json.dumps(event.data, ensure_ascii=False)
+    return f"id: {sequence}\nevent: {event.type}\ndata: {payload}\n\n"
 
 
 @router.post(
@@ -68,14 +89,15 @@ async def create_conversation(
 
 @router.post(
     "/conversations/{cid}/messages",
-    summary="提问（同步 JSON；SSE 延后 Day4）",
+    summary="提问（stream=true 返回 SSE，否则同步 JSON）",
 )
 async def create_message(
     cid: UUID,
     body: MessageCreate,
+    request: Request,
     principal: Principal = Depends(get_principal),
     conn: Connection = Depends(get_db),
-) -> dict:
+):
     conversation = chat_repo.get_conversation(conn, str(cid))
     if conversation is None or conversation["user_id"] != principal.user_id:
         raise errors.not_found("会话不存在")
@@ -87,6 +109,24 @@ async def create_message(
         if scope is None or scope["kb_deleted_at"] is not None:
             raise errors.not_found("知识库不存在")
         await require(principal, scope["workspace_id"], "kb:read")
+
+    if _wants_stream(request, body):
+
+        def event_stream():
+            events = chat_service.stream_events(
+                conn,
+                conversation_id=str(cid),
+                content=body.content,
+                principal=principal,
+            )
+            for sequence, event in enumerate(events, start=1):
+                yield _sse(event, sequence)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers=_SSE_HEADERS,
+        )
 
     return chat_service.answer(conn, principal, conversation, body.content)
 

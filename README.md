@@ -106,10 +106,11 @@ postgresql://postgres:pyknora123@localhost:5433/pyknora
 
 > `.env` 由 `app/config.py` 在启动时自动加载（只补充、不覆盖已有环境变量），不需要额外的 `--env-file` 参数。
 
-**启动数据库**（Docker Compose，复用已有卷 `pyknora_pgdata`）：
+**启动基础设施**（Docker Compose：PostgreSQL 复用已有卷 `pyknora_pgdata`，Day04 新增 Redis 作 Celery broker）：
 
 ```bash
-docker compose up -d
+docker compose up -d                      # db + redis
+docker compose ps                         # 两个都应是 healthy
 ```
 
 **应用迁移**（`migrations/` 按编号顺序执行，均可重复执行）：
@@ -119,12 +120,15 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/001_init.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/002_add_failure_reason.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/003_day03_chat.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/004_day03_trgm.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/005_ingestion_jobs.sql
 ```
 
-**验证数据库**（Python 脚本，确认 Day02+Day03 共 13 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
+**验证数据库**（Python 脚本，确认 Day02–Day04 共 14 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
 
 ```bash
 uv run python scripts/check_db.py
+# 校验隔离库时用环境变量指定连接串，不改 .env：
+# DATABASE_URL=postgresql://postgres:pyknora123@localhost:5433/pyknora_test uv run python scripts/check_db.py
 ```
 
 **验证**（psql 命令行，直接查看表清单）：
@@ -136,18 +140,108 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # dev 当前期望 511 passed，0 skipped，0 xfailed
+uv run pytest -q              # dev 当前期望 533 passed, 1 skipped
 ```
+
+> 那 1 条 skipped 是 `tests/test_ingestion.py::test_real_worker_end_to_end`：
+> 它要起真实 Celery worker，需要 Redis，受 `TEST_REDIS=1` 门控。本机没设就跳过（正常）；
+> CI 里设了 `TEST_REDIS=1` 且带 redis 服务容器，所以每次都真跑。
+> 本机想真跑：`docker compose up -d redis`，再设 `TEST_REDIS=1` 和 `REDIS_URL`。
 
 > 旧的 2 条 xfail（代次切换/回滚的 HTTP 入口）已随契约 v0.4 关闭，当前 **0 xfailed**。
 > 跑 lint / 覆盖率前先装 CI 工具：`uv sync --group ci`。
 
-**启动服务**：
+**启动服务**（两个进程，各开一个终端）：
 
 ```bash
+# 终端 1：API
 uv run uvicorn app.main:app --port 8000
-# 浏览器或 curl 访问 http://127.0.0.1:8000/health → {"status":"ok"}
+# 浏览器或 curl 访问 http://127.0.0.1:8000/health  → {"status":"ok"}（纯存活探针）
+#                      http://127.0.0.1:8000/healthz → {"status":"ok","database":"ok"}（含数据库就绪）
+
+# 终端 2：Celery worker（Windows 必须 --pool=solo，默认的 prefork 池依赖 fork）
+uv run celery -A app.ingestion worker --pool=solo --loglevel=info
 ```
+
+> **不启动 worker 也能上传**：此时 API 需以 `CELERY_TASK_ALWAYS_EAGER=1` 启动，
+> 任务在投递处同步执行完，不需要 Redis。这是课堂降级方案，前端要如实标注"同步模式"。
+>
+> API 与 worker 必须看到同一个原文目录。默认都是仓库下的 `storage/`；
+> 若用 `DOCUMENT_STORAGE_ROOT` 改过，两边要设成同一个值。
+
+---
+
+### 5.1 打开前端页面
+
+前端是原生静态页，位于 `frontend/`：
+
+```text
+frontend/index.html      页面结构
+frontend/styles.css      样式
+frontend/app.js          KB/文档/上传/jobs/SSE/引用/取消
+frontend/design-preview.html  纯设计稿（不接后端）
+```
+
+页面结构、状态机、SSE 字段、截图与异机复现详见 `docs/Day04/03-Web页面与用户流程.md`。
+
+#### 静态托管（由成员五在 app/main.py 中合入）
+
+前端与 API **同源**，不启用 CORS。FastAPI 需要两条路由：
+
+```python
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/static", StaticFiles(directory="frontend"), name="static")
+
+
+@app.get("/")
+def index():
+    return FileResponse("frontend/index.html")
+```
+
+- `GET /` → `frontend/index.html`
+- `/static/styles.css`、`/static/app.js` → `frontend/` 下的同名文件
+- 前端只写相对路径，不写死 `http://localhost:8000`
+- **成员二不改 `app/main.py`**，托管由成员五统一合入（契约 §6）
+
+#### 灌入演示数据
+
+使用自己的隔离库，不要把演示数据灌进共享库：
+
+```bash
+CELERY_TASK_ALWAYS_EAGER=1 uv run python scripts/seed_eval.py --force
+```
+
+> `--force` 会重建 `eval/` 的评测文档；seed 后用户与工作区 ID 见 `eval/seed_state.json`。
+
+#### 生成访问令牌
+
+优先使用成员五提供的脚本：
+
+```bash
+uv run python scripts/issue_dev_token.py <user_id>
+```
+
+脚本尚未合入时，临时用：
+
+```bash
+uv run python -c "from app.auth.identity import issue_token; print(issue_token('<user_id>'))"
+```
+
+`user_id` 取 `eval/seed_state.json` 的 `ws_a.user_id` 或 `ws_b.user_id`。令牌有效期 1 小时，只存 `sessionStorage`。
+
+#### 打开页面
+
+浏览器访问：
+
+```text
+http://127.0.0.1:8000/?wid=<workspace_id>
+```
+
+`wid` 会预填到登录框；粘贴令牌后进入。本仓库没有账号密码登录，这是 **Mock 身份入口**；工作区 ID 需手填（不做下拉），属于已登记的降级项。
+
+> 如果打开是 404 或没有样式，先确认 `app/main.py` 已按上面的映射挂载了 `/` 与 `/static`。
 
 **关停**：
 
