@@ -1,4 +1,7 @@
-# PyKnora Day2：PostgreSQL 17 + pgvector，复用已有卷 pyknora_pgdata（数据不丢）
+# PyKnora：PostgreSQL 17 + pgvector（Day02 起）与 Redis 7（Day04 起，Celery broker）
+#
+# `db` 服务的镜像、端口、卷、凭据全部保持 Day02 原样——组内多人的隔离库都在这一个
+# 实例上，改凭据或运行用户会让现有数据卷不可用。
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -17,6 +20,35 @@ services:
       timeout: 3s
       retries: 5
 
+  # 异步入库 broker（Day04 契约 C5）。AOF everysec：崩溃/重启后队列消息恢复，
+  # 最多丢约 1 秒；投递前就宕机、或数据卷被删仍不在覆盖范围内。
+  redis:
+    image: redis:7-alpine
+    container_name: pyknora-redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    # 镜像入口默认会从 root 降到 redis 用户，cap_drop ALL 会让 setresuid 失败；
+    # 直接以 redis 用户（999:1000）运行，跳过降权这一步
+    user: "999:1000"
+    ports:
+      # 只绑 loopback：broker 不需要对局域网开放
+      - "127.0.0.1:6379:6379"
+    volumes:
+      # AOF 要写盘，所以挂命名卷。不能用 tmpfs——read_only + tmpfs 会让 AOF 写失败
+      - pyknora_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
+
 volumes:
   pyknora_pgdata:
     name: pyknora_pgdata
+  pyknora_redisdata:
+    name: pyknora_redisdata
