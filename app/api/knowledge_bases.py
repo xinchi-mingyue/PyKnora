@@ -55,6 +55,23 @@ async def list_knowledge_bases(
     return kb_service.list_for_workspace(conn, str(wid))
 
 
+@router.get("/{kid}", summary="知识库详情（Day04 补 G1）")
+async def get_knowledge_base(
+    wid: UUID,
+    kid: UUID,
+    principal: Principal = Depends(get_principal),
+    conn: Connection = Depends(get_db),
+) -> KnowledgeBase:
+    """Day02 遗留 G1：列表只有概要，详情要单独一个入口。
+
+    归属检查走 `get_in_workspace`：不存在、已删除、或不属于 URL 里的 wid，
+    统一 404（不区分"不存在"与"无权限"）。
+    """
+    kb = kb_service.get_in_workspace(conn, str(wid), str(kid))
+    await require(principal, kb.workspace_id, "kb:read")
+    return kb
+
+
 @router.patch("/{kid}", summary="更新知识库名称/描述（契约 D1 #3）")
 async def update_knowledge_base(
     wid: UUID,

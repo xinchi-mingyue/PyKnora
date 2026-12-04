@@ -306,3 +306,35 @@ def list_current_version_ids(conn, kb_id: str) -> list[str]:
         (kb_id,),
     ).fetchall()
     return [row[0] for row in rows]
+
+
+def get_document_detail(conn: Connection, document_id: str) -> dict | None:
+    """单文档详情（Day04 补 G5）：字段与列表一致，另带 kb_id 与当前版本指针。
+
+    `latest_status` 仍是内部值（含 processing），由服务层折成对外三态。
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT d.id::text          AS document_id,
+                   d.logical_name,
+                   d.kb_id::text       AS kb_id,
+                   d.workspace_id::text AS workspace_id,
+                   d.current_version_id::text AS current_version_id,
+                   v.version_no        AS latest_version,
+                   v.parse_status      AS latest_status,
+                   v.failure_reason    AS latest_failure_reason,
+                   d.created_at
+              FROM documents d
+              LEFT JOIN LATERAL (
+                   SELECT version_no, parse_status, failure_reason
+                     FROM document_versions
+                    WHERE document_id = d.id
+                    ORDER BY version_no DESC
+                    LIMIT 1
+              ) v ON TRUE
+             WHERE d.id = %s::uuid AND d.deleted_at IS NULL
+            """,
+            (document_id,),
+        )
+        return cur.fetchone()

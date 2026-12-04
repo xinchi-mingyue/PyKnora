@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import uuid
+from pathlib import Path
 
 import psycopg
 from fastapi import FastAPI, Request
@@ -29,6 +30,11 @@ from app.api import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Day04：前端静态页目录。可由 FRONTEND_DIR 覆盖，方便换构建产物或测试。
+FRONTEND_DIR = Path(
+    os.environ.get("FRONTEND_DIR") or Path(__file__).resolve().parents[1] / "frontend"
+)
 
 app = FastAPI(title="PyKnora")
 
@@ -161,3 +167,31 @@ def healthz() -> dict[str, str]:
         logger.exception("健康检查失败：数据库不可用")
         raise errors.api_error(503, "dependency_unavailable", "数据库不可用")
     return {"status": "ok", "database": "ok"}
+
+
+# ---------------------------------------------------------------- 前端同源托管
+#
+# 契约 D1：前端由 FastAPI 同源托管，浏览器不跨源，因此不启用 CORS。
+# 只挂两个入口，**不做 catch-all**：捕获所有路径会把 API 的 404 变成返回 index.html，
+# 既有测试（test_api_contract 等）对未知路径的 404 断言会失效。
+#
+# 目录不存在时（比如只跑后端测试的环境）不挂载，`GET /` 仍返回 404。
+
+
+def _mount_frontend(application: FastAPI, directory: Path) -> None:
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    index = directory / "index.html"
+    if not index.is_file():
+        return
+
+    # /static/* 指向同一目录：成员二的 index.html 里引用的是 /static/styles.css、/static/app.js
+    application.mount("/static", StaticFiles(directory=str(directory)), name="static")
+
+    @application.get("/", include_in_schema=False)
+    def frontend_index() -> FileResponse:
+        return FileResponse(index)
+
+
+_mount_frontend(app, FRONTEND_DIR)
