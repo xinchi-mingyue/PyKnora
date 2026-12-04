@@ -31,13 +31,68 @@ from app.services.chat_gateway import ABSTAIN_MESSAGE, ChatGateway, get_gateway
 
 _TOP_K = 5
 
-#: `run_started.budget` 是展示常量，没有强制力（SAFE-09 未实现，契约 B3）
-BUDGET = {"max_duration_seconds": 90, "max_output_tokens": 2048, "max_evidence": 8}
+#: 历史消息里，引用了已删除文档的回答对外显示的固定文案（见 conversations.py 的
+#: `_withdraw_answers_of_deleted_documents`）。库里的原文不动。
+WITHDRAWN_MESSAGE = "原文档已删除，这条回答不再可用。"
 
 # 问答链路的检索模式（M3-1）：keyword（默认，Day02 行为）/ trgm / fusion。
 # ⚠️ 证据分数阈值 EVIDENCE_MIN_SCORE 与模式绑定：换模式必须重新校准（见 06 §4.2）。
 _MODE_ENV = "CHAT_RETRIEVAL_MODE"
 _MODES = ("keyword", "trgm", "fusion", "hybrid")
+
+
+# ---------------------------------------------------------------- 执行预算（SAFE-09）
+#
+# FR-008 要求"执行上限"。在此之前 `run_started.budget` 只是发给客户端看的常量，
+# 生成循环里除了取消标志什么都不查：模型一旦停不下来，这一次运行就没有尽头。
+#
+# 三个上限各自的处理：
+#   max_duration_seconds  两个片段之间检查，超时即停，已生成文字保留 → timed_out
+#   max_output_tokens     同上，按"取到的片段数"计（不估算真实 token 数）
+#   max_evidence          超出的证据直接不进生成，不算失败——证据在检索后、生成前就定了
+#
+# 已知限制（如实登记）：检查发生在两次取片段**之间**。如果模型卡在一次调用上不返回，
+# 这里拦不住——那是网关层的超时职责。当前生成层是本地 stub，不受影响。
+#
+# 环境变量可覆盖默认值（CHAT_BUDGET_MAX_SECONDS / _MAX_OUTPUT_TOKENS / _MAX_EVIDENCE），
+# 只用于演示和排查；**不要写进跑 pytest 的 .env**，理由同 CHAT_RETRIEVAL_MODE。
+
+
+@dataclass(frozen=True)
+class RunBudget:
+    max_duration_seconds: float = 90
+    max_output_tokens: int = 2048
+    max_evidence: int = 8
+
+    @classmethod
+    def from_env(cls) -> RunBudget:
+        def _read(name: str, default: float) -> float:
+            raw = (os.environ.get(name) or "").strip()
+            if not raw:
+                return default
+            try:
+                value = float(raw)
+            except ValueError:
+                return default
+            # 0 或负数等于"关掉这个上限"，那是事故的来源，不是功能：一律回退默认值
+            return value if value > 0 else default
+
+        return cls(
+            max_duration_seconds=_read("CHAT_BUDGET_MAX_SECONDS", 90),
+            max_output_tokens=int(_read("CHAT_BUDGET_MAX_OUTPUT_TOKENS", 2048)),
+            max_evidence=int(_read("CHAT_BUDGET_MAX_EVIDENCE", 8)),
+        )
+
+    def as_dict(self) -> dict:
+        return {
+            "max_duration_seconds": self.max_duration_seconds,
+            "max_output_tokens": self.max_output_tokens,
+            "max_evidence": self.max_evidence,
+        }
+
+
+#: 默认预算（契约 B3 的三个数）。每次运行用 `RunBudget.from_env()` 现取，测试可直接传参覆盖。
+BUDGET = RunBudget().as_dict()
 
 # 取消标志（契约 B7/B8）：进程内、跨线程可见；跨实例失效。
 _CANCELS: dict[str, threading.Event] = {}
@@ -174,9 +229,14 @@ def stream_events(
     principal: Principal,
     mode: str | None = None,
     gateway: ChatGateway | None = None,
+    budget: RunBudget | None = None,
 ) -> Iterator[RunEvent]:
-    """执行一次可信问答，按真实发生顺序产出事件（契约 B2/B3/B4）。"""
+    """执行一次可信问答，按真实发生顺序产出事件（契约 B2/B3/B4）。
+
+    `budget` 不传时读环境变量（默认 90 秒 / 2048 片段 / 8 条证据）。
+    """
     gateway = gateway or get_gateway()
+    budget = budget or RunBudget.from_env()
     conversation = chat_repo.get_conversation(conn, str(conversation_id))
     if conversation is None:
         raise errors.not_found("会话不存在")
@@ -190,13 +250,15 @@ def stream_events(
     )
 
     usage: dict = {"provider": getattr(gateway, "name", "stub")}
+    # 时长从运行开始算，包含检索：一次运行的总时长有上限，不只是"生成"有上限
+    deadline = time.perf_counter() + budget.max_duration_seconds
     try:
         yield RunEvent(
             "run_started",
             {
                 "run_id": run_id,
                 "conversation_id": str(conversation_id),
-                "budget": dict(BUDGET),
+                "budget": budget.as_dict(),
             },
         )
 
@@ -226,12 +288,16 @@ def stream_events(
             return
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        # 证据数上限：超出的证据不进生成。记录丢了多少条，否则"答得比平时短"查不出原因
+        kept_hits = hits[: budget.max_evidence]
         usage = {
             **usage,
-            "evidence_count": len(hits),
+            "evidence_count": len(kept_hits),
+            "evidence_dropped": len(hits) - len(kept_hits),
             "retrieval_ms": elapsed_ms,
             "retrieval_mode": mode,
         }
+        hits = kept_hits
 
         # 1. 证据门控：无候选 / 低分 / 关键事实缺失 → 不生成（契约 B4.5）
         decision = evidence.gate(hits, content)
@@ -254,14 +320,22 @@ def stream_events(
             )
             return
 
-        # 2. 生成：每取一个 token 前检查取消标志（契约 B8）
+        # 2. 生成：每取一个片段前依次检查 取消 → 时长 → 输出量（契约 B8 / SAFE-09）
+        #    取消排第一：用户明确要求停下时，即使同时超了预算，也按"已取消"记录
         parts: list[str] = []
         cancelled = False
+        exceeded: str | None = None  # 触发的上限：duration / output_tokens
         failure: Exception | None = None
         try:
             for piece in gateway.iter_tokens(content, hits):
                 if cancel_event.is_set():
                     cancelled = True
+                    break
+                if time.perf_counter() > deadline:
+                    exceeded = "duration"
+                    break
+                if len(parts) >= budget.max_output_tokens:
+                    exceeded = "output_tokens"
                     break
                 parts.append(piece)
                 yield RunEvent("token", {"text": piece})
@@ -280,6 +354,41 @@ def stream_events(
             yield RunEvent(
                 "run_cancelled",
                 {"run_id": run_id, "status": "cancelled", "message_id": message["id"]},
+            )
+            return
+
+        if exceeded is not None:
+            # 超出预算：已生成文字保留并落库，终态仍是"恰好一次"（契约 B6）。
+            # 六种事件里没有"超时"事件，所以复用 run_failed；数据库状态用 timed_out。
+            # retryable=False：同样的输入再跑一次多半还是超，让用户换问法或缩小范围
+            usage = {
+                **usage,
+                "output_chars": len(text),
+                "error_code": "budget_exceeded",
+                "budget_exceeded": exceeded,
+            }
+            message = _persist_message(
+                conn, str(conversation_id), run_id, text, "timed_out"
+            )
+            _finish_run(conn, run_id, "timed_out", usage, error_code="budget_exceeded")
+            conn.commit()
+            yield RunEvent(
+                "run_failed",
+                {
+                    "run_id": run_id,
+                    "error": {
+                        "code": "budget_exceeded",
+                        "message": (
+                            "回答超出时长上限，已停止"
+                            if exceeded == "duration"
+                            else "回答超出长度上限，已停止"
+                        ),
+                        "retryable": False,
+                        "limit": exceeded,
+                    },
+                    "usage": usage,  # 同步入口靠它回传 error_code / budget_exceeded
+                    "message_id": message["id"],
+                },
             )
             return
 
@@ -410,8 +519,14 @@ def answer(
             terminal = event.data
             run_id = event.data["run_id"]
 
-    status = terminal.get("status", "failed")
+    # `run_failed` 事件本身不带 status：超预算对应的运行状态是 timed_out，其余是 failed
+    error = terminal.get("error") or {}
+    status = terminal.get("status")
+    if status is None:
+        status = "timed_out" if error.get("code") == "budget_exceeded" else "failed"
     usage = dict(terminal.get("usage") or {})
+    if error and "error_code" not in usage:
+        usage["error_code"] = error.get("code")
     # 拒答时同步正文必须是固定文案（契约 B5）；流式已发出的 token 无法回收，
     # 但终态 status=abstained + citations=[] 已足以让客户端整体替换展示内容。
     if status == "abstained":

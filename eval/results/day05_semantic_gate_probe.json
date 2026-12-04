@@ -1,0 +1,429 @@
+{
+  "meta": {
+    "model": "nomic-embed-text",
+    "retrieval": "fusion",
+    "top_k": 5
+  },
+  "rows": [
+    {
+      "id": "Q01",
+      "group": "answer",
+      "question": "公司成立于什么时候？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3057,
+      "max_cosine": 0.6935,
+      "top1_cosine": 0.6924,
+      "top1_snippet": "**离职面谈**\n\n14．离职前，公司可根据员工意愿"
+    },
+    {
+      "id": "Q02",
+      "group": "answer",
+      "question": "公司的注册资本是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.606,
+      "max_cosine": 0.7435,
+      "top1_cosine": 0.7435,
+      "top1_snippet": "上海海兰电气有限公司，成立于2005年3月18日，注"
+    },
+    {
+      "id": "Q03",
+      "group": "answer",
+      "question": "员工每月几号发薪？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6025,
+      "max_cosine": 0.6498,
+      "top1_cosine": 0.564,
+      "top1_snippet": "请事假将被扣除当日薪金全额。\n\n14. 因参加社会活"
+    },
+    {
+      "id": "Q04",
+      "group": "answer",
+      "question": "员工年度薪金收入由哪几部分构成？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6119,
+      "max_cosine": 0.6728,
+      "top1_cosine": 0.6427,
+      "top1_snippet": "> **薪金系列**\n>\n> 2.员工薪金采用岗位结"
+    },
+    {
+      "id": "Q05",
+      "group": "answer",
+      "question": "公司规定的上班时间是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2053,
+      "max_cosine": 0.7488,
+      "top1_cosine": 0.748,
+      "top1_snippet": "员工必须遵守公司颁布的各项规章制度。\n\n**办公管理"
+    },
+    {
+      "id": "Q06",
+      "group": "answer",
+      "question": "员工试用合格转正需要履行什么程序？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3666,
+      "max_cosine": 0.676,
+      "top1_cosine": 0.612,
+      "top1_snippet": "**第二章 人力资源管理制度**\n\n为规范公司人力资"
+    },
+    {
+      "id": "Q07",
+      "group": "answer",
+      "question": "迟到或早退15分钟以上、两小时以下，每次扣除多少薪金？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6238,
+      "max_cosine": 0.7367,
+      "top1_cosine": 0.7367,
+      "top1_snippet": "9.  如代他人填写考勤，每次会扣除双方薪金各50元"
+    },
+    {
+      "id": "Q08",
+      "group": "answer",
+      "question": "连续旷工多少天会被除名？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4045,
+      "max_cosine": 0.6223,
+      "top1_cosine": 0.603,
+      "top1_snippet": "9.  如代他人填写考勤，每次会扣除双方薪金各50元"
+    },
+    {
+      "id": "Q09",
+      "group": "answer",
+      "question": "女员工产假是多少天？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.606,
+      "max_cosine": 0.6869,
+      "top1_cosine": 0.6869,
+      "top1_snippet": "（3）已婚而父母均在外地居住，每四年员工可享受为期2"
+    },
+    {
+      "id": "Q10",
+      "group": "answer",
+      "question": "男员工护理假是多少天？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6074,
+      "max_cosine": 0.6657,
+      "top1_cosine": 0.6264,
+      "top1_snippet": "（2）产假以产前后休假累计。\n\n10．男员工护理假："
+    },
+    {
+      "id": "Q11",
+      "group": "answer",
+      "question": "与配偶分居两地的员工，每年可享受多少天探亲假？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6226,
+      "max_cosine": 0.7762,
+      "top1_cosine": 0.7762,
+      "top1_snippet": "（3）一年内病、事假相加超过50天；\n\n    （4"
+    },
+    {
+      "id": "Q12",
+      "group": "answer",
+      "question": "员工提出解除劳动合同，应当提前多少天书面通知公司？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3765,
+      "max_cosine": 0.8175,
+      "top1_cosine": 0.8175,
+      "top1_snippet": "如未能提前通知公司，给公司造成经济损失的，应根据国家"
+    },
+    {
+      "id": "Q13",
+      "group": "answer",
+      "question": "公司规定固定资产的标准是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3062,
+      "max_cosine": 0.7789,
+      "top1_cosine": 0.7789,
+      "top1_snippet": "讨论问题严禁用不礼貌的用语、过激的语言、甚至搞人身攻"
+    },
+    {
+      "id": "Q14",
+      "group": "answer",
+      "question": "员工未经公司书面批准，能否在外兼任获取薪金的工作？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.5127,
+      "max_cosine": 0.766,
+      "top1_cosine": 0.766,
+      "top1_snippet": "**兼职**\n\n7．员工未经公司书面批准，不得在外兼"
+    },
+    {
+      "id": "Q15",
+      "group": "answer",
+      "question": "出差报销须在几个工作日内完成？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.631,
+      "max_cosine": 0.6985,
+      "top1_cosine": 0.6985,
+      "top1_snippet": "总经理对票据进行复核，对部门经理审核内容进行确认；\n"
+    },
+    {
+      "id": "Q16",
+      "group": "answer",
+      "question": "《员工手册》第一篇“入职篇”第一章的标题是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.38,
+      "max_cosine": 0.6143,
+      "top1_cosine": 0.5435,
+      "top1_snippet": "8556056 |\n| 冉 涛  |  行 政 部 "
+    },
+    {
+      "id": "Q17",
+      "group": "answer",
+      "question": "《员工手册》第二篇“制度篇”第三章的标题是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3768,
+      "max_cosine": 0.618,
+      "top1_cosine": 0.618,
+      "top1_snippet": "**第十章 其它**\n\n**员工劳动安全**\n\n1\\"
+    },
+    {
+      "id": "Q18",
+      "group": "answer",
+      "question": "公司档案编号的格式是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4057,
+      "max_cosine": 0.7368,
+      "top1_cosine": 0.7368,
+      "top1_snippet": "对于可以变现的资产，所变卖的金额全部上交公司财务。\n"
+    },
+    {
+      "id": "Q19",
+      "group": "answer",
+      "question": "档案一级编码“04”代表哪类档案？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4629,
+      "max_cosine": 0.5785,
+      "top1_cosine": 0.5785,
+      "top1_snippet": "对于可以变现的资产，所变卖的金额全部上交公司财务。\n"
+    },
+    {
+      "id": "Q20",
+      "group": "answer",
+      "question": "公司行政职级顺序是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6112,
+      "max_cosine": 0.7566,
+      "top1_cosine": 0.7566,
+      "top1_snippet": "公司并在一定程度上执行竞争上岗制度。\n\n8．如果符合"
+    },
+    {
+      "id": "Q21",
+      "group": "answer",
+      "question": "手册中对“晚育”是如何定义的？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2035,
+      "max_cosine": 0.6099,
+      "top1_cosine": 0.5485,
+      "top1_snippet": "（3）已婚而父母均在外地居住，每四年员工可享受为期2"
+    },
+    {
+      "id": "Q22",
+      "group": "answer",
+      "question": "公司“低值易耗品”的价值范围是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6099,
+      "max_cosine": 0.6942,
+      "top1_cosine": 0.6942,
+      "top1_snippet": "讨论问题严禁用不礼貌的用语、过激的语言、甚至搞人身攻"
+    },
+    {
+      "id": "Q23",
+      "group": "answer",
+      "question": "应届毕业生（大专以上）的合同期限与试用期如何规定？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3831,
+      "max_cosine": 0.7688,
+      "top1_cosine": 0.7475,
+      "top1_snippet": "**试用制度**\n\n凡进入我公司员工，必须经过1～6"
+    },
+    {
+      "id": "Q24",
+      "group": "answer",
+      "question": "手册规定业务关联方给予的佣金、回扣应如何处理？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2424,
+      "max_cosine": 0.734,
+      "top1_cosine": 0.6667,
+      "top1_snippet": "15．员工不得用公款购买各种俱乐部会员卡或者供自己从"
+    },
+    {
+      "id": "Q25",
+      "group": "answer",
+      "question": "手册规定本科生、专科生的试用期月工资分别是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3705,
+      "max_cosine": 0.7259,
+      "top1_cosine": 0.6993,
+      "top1_snippet": "**试用制度**\n\n凡进入我公司员工，必须经过1～6"
+    },
+    {
+      "id": "Q26",
+      "group": "answer",
+      "question": "公司每个月几号给大家发工资？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3061,
+      "max_cosine": 0.7374,
+      "top1_cosine": 0.6322,
+      "top1_snippet": "（2）产假以产前后休假累计。\n\n10．男员工护理假："
+    },
+    {
+      "id": "Q27",
+      "group": "answer",
+      "question": "爱人常驻外地工作，想每年回去和配偶团聚休探亲假，最多能休多少天？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4822,
+      "max_cosine": 0.7794,
+      "top1_cosine": 0.7231,
+      "top1_snippet": "（3）已婚而父母均在外地居住，每四年员工可享受为期2"
+    },
+    {
+      "id": "Q28",
+      "group": "answer",
+      "question": "刚入职的新员工一般要试用多长时间？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3654,
+      "max_cosine": 0.6061,
+      "top1_cosine": 0.5607,
+      "top1_snippet": "**关注微信公众号：【HR成长指南】每周我们都会精选"
+    },
+    {
+      "id": "Q29",
+      "group": "answer",
+      "question": "在同一单位连续干满十年的员工，续签合同时可以要求签订哪种类型的劳动合同？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4986,
+      "max_cosine": 0.8042,
+      "top1_cosine": 0.8042,
+      "top1_snippet": "**适用范围**\n\n3．员工在公司期间，均需与公司订"
+    },
+    {
+      "id": "Q30",
+      "group": "answer",
+      "question": "出了趟差回来报销差旅费，必须在几天内办完？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2413,
+      "max_cosine": 0.6986,
+      "top1_cosine": 0.5606,
+      "top1_snippet": "5.  票据的填写\n\n1、字迹工整，用黑色或者蓝色的"
+    },
+    {
+      "id": "Q31",
+      "group": "abstain",
+      "question": "公司有没有为员工提供免费的上下班班车？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.1263,
+      "max_cosine": 0.7106,
+      "top1_cosine": 0.65,
+      "top1_snippet": "**第十章 其它**\n\n**员工劳动安全**\n\n1\\"
+    },
+    {
+      "id": "Q32",
+      "group": "abstain",
+      "question": "员工每月可以报销多少金额的通讯费用？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2424,
+      "max_cosine": 0.6879,
+      "top1_cosine": 0.6879,
+      "top1_snippet": "请事假将被扣除当日薪金全额。\n\n14. 因参加社会活"
+    },
+    {
+      "id": "Q33",
+      "group": "abstain",
+      "question": "公司员工食堂的餐补标准是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6025,
+      "max_cosine": 0.6752,
+      "top1_cosine": 0.6752,
+      "top1_snippet": "目前只包含票据报效办法，其他方面有待于今后实践当中逐"
+    },
+    {
+      "id": "Q34",
+      "group": "abstain",
+      "question": "公司每年为员工安排的体检包含哪些项目？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.246,
+      "max_cosine": 0.7051,
+      "top1_cosine": 0.6199,
+      "top1_snippet": "（2）产假以产前后休假累计。\n\n10．男员工护理假："
+    },
+    {
+      "id": "Q35",
+      "group": "abstain",
+      "question": "公司当前从银行取得贷款的利率是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.1231,
+      "max_cosine": 0.6917,
+      "top1_cosine": 0.6744,
+      "top1_snippet": "置费用包括与资产处置有关的法律费用、相关税费、搬运费"
+    },
+    {
+      "id": "Q41",
+      "group": "answer",
+      "question": "公司春节放假几天？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6,
+      "max_cosine": 0.6516,
+      "top1_cosine": 0.6374,
+      "top1_snippet": "（3）一年内病、事假相加超过50天；\n\n    （4"
+    },
+    {
+      "id": "Q42",
+      "group": "answer",
+      "question": "晚婚员工的婚假可以休多少天？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.4013,
+      "max_cosine": 0.6524,
+      "top1_cosine": 0.6524,
+      "top1_snippet": "现行岗位工资标准请见《薪酬制度》。\\\n> (3)一般"
+    },
+    {
+      "id": "Q43",
+      "group": "answer",
+      "question": "员工直系亲属去世，可以请几天丧假？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6035,
+      "max_cosine": 0.6521,
+      "top1_cosine": 0.6229,
+      "top1_snippet": "（3）已婚而父母均在外地居住，每四年员工可享受为期2"
+    },
+    {
+      "id": "Q44",
+      "group": "answer",
+      "question": "公司每天的上班时间是什么？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.2053,
+      "max_cosine": 0.7415,
+      "top1_cosine": 0.7415,
+      "top1_snippet": "员工必须遵守公司颁布的各项规章制度。\n\n**办公管理"
+    },
+    {
+      "id": "Q45",
+      "group": "answer",
+      "question": "手册中“替他人打卡当天按旷工论处”的规定现在还有效吗？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3622,
+      "max_cosine": 0.6472,
+      "top1_cosine": 0.5958,
+      "top1_snippet": "9.  如代他人填写考勤，每次会扣除双方薪金各50元"
+    },
+    {
+      "id": "R31",
+      "group": "paraphrase",
+      "question": "公司有没有免费班车？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.3038,
+      "max_cosine": 0.713,
+      "top1_cosine": 0.6983,
+      "top1_snippet": "7．如在试用期内请假，员工的转正时间将会被顺延；若请"
+    },
+    {
+      "id": "R32",
+      "group": "paraphrase",
+      "question": "公司员工食堂的餐补标准是多少？",
+      "rule_gate": "ALLOW",
+      "top1_lexical": 0.6025,
+      "max_cosine": 0.6752,
+      "top1_cosine": 0.6752,
+      "top1_snippet": "目前只包含票据报效办法，其他方面有待于今后实践当中逐"
+    }
+  ]
+}
