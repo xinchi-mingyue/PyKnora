@@ -1,20 +1,23 @@
-"""验证 Python 能连上数据库，并确认 Day02+Day03 共 13 张表与 pg_trgm 都就绪。"""
+"""验证 Python 能连上数据库，并确认 Day02–Day04 共 14 张表与 pg_trgm 都就绪。"""
 
+import os
 from pathlib import Path
 
 import psycopg
 
-# 从 .env 读取 DATABASE_URL（不引入额外依赖，手动解析）
+# 读取 DATABASE_URL：优先环境变量，其次 .env（不引入额外依赖，手动解析）。
+# 与 app/config.py 同一规则——只补充、不覆盖，方便用隔离库校验：
+#   DATABASE_URL=postgresql://... uv run python scripts/check_db.py
+dsn = os.environ.get("DATABASE_URL")
 env_path = Path(__file__).resolve().parent.parent / ".env"
-dsn = None
 if env_path.exists():
     for line in env_path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("DATABASE_URL="):
+        if dsn is None and line.startswith("DATABASE_URL="):
             dsn = line.split("=", 1)[1].strip()
             break
 
 if not dsn:
-    raise SystemExit("未找到 DATABASE_URL，请检查 .env 文件")
+    raise SystemExit("未找到 DATABASE_URL，请设置环境变量或检查 .env 文件")
 
 with psycopg.connect(dsn) as conn, conn.cursor() as cur:
     cur.execute("SELECT version();")
@@ -46,6 +49,8 @@ with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         "messages",
         "message_citations",
         "agent_runs",
+        # Day04（005 迁移：Celery 异步入库任务）
+        "ingestion_jobs",
     }
     missing = expected - set(tables)
     if missing:
