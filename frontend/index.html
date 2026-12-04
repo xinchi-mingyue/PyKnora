@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PyKnora · 可信知识问答</title>
+  <link rel="icon" href="data:,">
+  <!-- 由 FastAPI 同源托管：GET / -> frontend/index.html，/static/* -> frontend/* -->
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">P</div>
+        <div>
+          <div class="brand-name">PyKnora</div>
+          <div class="brand-sub">可信知识问答</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="workspace-pill" title="当前工作区">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+          <strong id="workspace-label">未连接</strong>
+          <span class="mono" id="workspace-id"></span>
+        </span>
+        <span class="conn-pill" id="conn-status"><span class="dot"></span>未连接</span>
+        <span class="user-pill">
+          <span class="avatar" id="user-avatar">?</span>
+          <span id="user-label">未登录</span>
+          <span class="role" id="user-role"></span>
+        </span>
+        <button class="btn btn-ghost" id="logout-btn" type="button">退出</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="side-head">
+          <span class="side-title">知识库</span>
+          <button class="icon-btn" id="new-kb-btn" type="button" title="新建知识库" aria-label="新建知识库">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <nav class="kb-list" id="kb-list" aria-label="知识库列表">
+          <div class="side-empty" id="kb-empty">粘贴令牌并填入工作区后加载知识库。</div>
+        </nav>
+
+        <div class="side-foot">
+          <div class="side-foot-title">当前连接</div>
+          <div class="conn-row"><span>工作区</span><code class="mono" id="conn-workspace">—</code></div>
+          <div class="conn-row"><span>令牌</span><span class="badge neutral" id="conn-token">未设置</span></div>
+          <button class="btn btn-secondary btn-block btn-sm" id="switch-token-btn" type="button">更换令牌</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="main-head">
+          <div>
+            <div class="crumb"><span id="crumb-kb">未选择知识库</span><span>/</span><span id="crumb-view">文档管理</span></div>
+            <h1 id="page-title">文档管理</h1>
+          </div>
+          <div class="main-actions">
+            <button class="btn btn-secondary" id="refresh-btn" type="button">刷新</button>
+            <button class="btn btn-primary" id="new-kb-btn-2" type="button">+ 新建知识库</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="主视图">
+          <button class="tab active" data-tab="docs" role="tab" aria-selected="true" type="button">文档管理 <span class="tab-count" id="tab-doc-count">0</span></button>
+          <button class="tab" data-tab="chat" role="tab" aria-selected="false" type="button">知识问答</button>
+        </div>
+
+        <section class="panel active" id="panel-docs" role="tabpanel" aria-label="文档管理">
+          <div class="upload-card">
+            <div class="upload-copy">
+              <div class="upload-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              </div>
+              <div>
+                <strong>上传文档</strong>
+                <p>支持 .md / .txt，单文件不超过 1MB。上传后由 worker 异步切片，状态实时更新。</p>
+              </div>
+            </div>
+            <div class="upload-actions">
+              <span class="file-name" id="file-name">未选择文件</span>
+              <input type="file" id="file-input" accept=".md,.txt" hidden>
+              <button class="btn btn-secondary" id="choose-file" type="button" disabled>选择文件</button>
+              <button class="btn btn-primary" id="upload-btn" type="button" disabled>开始上传</button>
+            </div>
+          </div>
+
+          <div class="stats">
+            <div class="card stat-card">
+              <div class="stat-label">文档总数</div>
+              <div class="stat-value"><span id="stat-docs">0</span> <small>篇</small></div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-label"><span class="dot" style="color:var(--amber)"></span>处理中</div>
+              <div class="stat-value"><span id="stat-processing">0</span> <small>个任务</small></div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-label"><span class="dot" style="color:var(--red)"></span>需要处理</div>
+              <div class="stat-value"><span id="stat-failed">0</span> <small>个失败</small></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>全部文档</h2>
+                <p>列表只展示对外状态：pending / ready / failed；处理中请以任务状态为准。</p>
+              </div>
+              <div class="table-tools">
+                <label class="search">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input id="doc-search" placeholder="搜索文档名" aria-label="搜索文档名">
+                </label>
+                <select class="select" id="doc-filter" aria-label="状态筛选">
+                  <option value="all">全部状态</option>
+                  <option value="ready">已就绪</option>
+                  <option value="processing">处理中</option>
+                  <option value="failed">失败</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>文档</th>
+                    <th>当前版本</th>
+                    <th>状态</th>
+                    <th>创建时间</th>
+                    <th class="actions-col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="doc-rows"></tbody>
+              </table>
+              <div class="table-empty" id="docs-empty" hidden>
+                <strong>还没有文档</strong>
+                <span>选择 .md / .txt 上传后，这里会显示处理状态。</span>
+              </div>
+              <div class="table-loading" id="docs-loading" hidden>
+                <span class="spinner"></span> 正在加载文档…
+              </div>
+            </div>
+            <div class="table-foot">
+              <span id="doc-count">共 0 条</span>
+              <span>每页 20 条</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-chat" role="tabpanel" aria-label="知识问答">
+          <div class="chat-shell">
+            <div class="card chat-main">
+              <div class="chat-head">
+                <div>
+                  <h2>知识问答</h2>
+                  <p id="chat-kb">先选择一个知识库</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="new-chat-btn" type="button">新会话</button>
+              </div>
+
+              <div class="messages" id="messages" aria-live="polite">
+                <div class="chat-empty" id="chat-empty">
+                  <div class="chat-empty-icon">?</div>
+                  <strong>从一个问题开始</strong>
+                  <p>回答只使用所选知识库中的证据，并给出可点击的引用。</p>
+                </div>
+              </div>
+
+              <div class="composer">
+                <div class="composer-box">
+                  <textarea id="composer-input" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）" rows="2"></textarea>
+                  <div class="composer-actions">
+                    <span class="hint" id="chat-hint">stub 模式 · 回答仅供演示</span>
+                    <button class="btn btn-secondary btn-sm" id="cancel-btn" type="button" disabled>取消</button>
+                    <button class="btn btn-primary btn-sm" id="send-btn" type="button" disabled>发送</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside class="card citation-panel" id="citation-panel" hidden aria-live="polite">
+              <div class="citation-head">
+                <div>
+                  <span class="eyebrow">引用原文</span>
+                  <h3 id="cite-title">—</h3>
+                </div>
+                <button class="icon-btn" id="close-citation" type="button" aria-label="关闭引用">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+              <div class="citation-meta">
+                <span class="badge neutral" id="cite-meta">—</span>
+                <span class="mono" id="cite-chunk"></span>
+              </div>
+              <blockquote id="cite-quote">加载中…</blockquote>
+              <div class="citation-foot">
+                <span id="cite-status">服务端会重新校验权限与版本</span>
+                <button class="btn btn-secondary btn-sm" id="cite-copy" type="button">复制原文</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mock 身份入口：粘贴预签发令牌 -->
+  <div class="login-overlay" id="login-view">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-mark">P</div>
+        <div>
+          <div class="brand-name">PyKnora</div>
+          <div class="brand-sub">可信知识问答</div>
+        </div>
+      </div>
+      <h1>进入工作区</h1>
+      <p>本仓库没有账号密码登录。请粘贴本机生成的访问令牌，并填入工作区 ID。</p>
+      <div class="field">
+        <label for="token-input">访问令牌</label>
+        <textarea id="token-input" placeholder="user_id.expire_at.signature" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="field">
+        <label for="workspace-input">工作区 ID</label>
+        <input id="workspace-input" placeholder="11111111-1111-4111-8111-000000000001" spellcheck="false" autocomplete="off">
+      </div>
+      <p class="field-error" id="login-error" hidden></p>
+      <button class="btn btn-primary btn-block" id="enter-app" type="button">进入工作区</button>
+      <details>
+        <summary>如何生成令牌？</summary>
+        <code>uv run python scripts/issue_dev_token.py &lt;user_id&gt;</code>
+        <p>令牌有效期 1 小时，只存 sessionStorage，不写 localStorage。</p>
+      </details>
+      <p class="login-note">Mock 身份入口 · 开发环境使用</p>
+    </div>
+  </div>
+
+  <!-- 新建知识库 -->
+  <dialog id="kb-dialog">
+    <div class="dialog-head">
+      <h2>新建知识库</h2>
+      <p>创建后可在左侧列表中选择，并上传 .md / .txt 文档。</p>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label for="kb-name">名称</label>
+        <input id="kb-name" placeholder="例如：员工手册" maxlength="100" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="kb-desc">描述（可选）</label>
+        <input id="kb-desc" placeholder="这个知识库放什么资料？" autocomplete="off">
+      </div>
+      <p class="field-error" id="kb-error" hidden></p>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-secondary" id="cancel-kb" type="button">取消</button>
+      <button class="btn btn-primary" id="create-kb" type="button">创建</button>
+    </div>
+  </dialog>
+
+  <!-- 文档版本 / 任务详情 -->
+  <dialog id="detail-dialog">
+    <div class="dialog-head">
+      <h2 id="detail-title">详情</h2>
+      <p id="detail-subtitle"></p>
+    </div>
+    <div class="dialog-body" id="detail-body"></div>
+    <div class="dialog-foot">
+      <button class="btn btn-secondary" id="detail-close" type="button">关闭</button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">这个页面需要 JavaScript 才能工作。</div>
+  </noscript>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

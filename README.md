@@ -169,6 +169,79 @@ uv run celery -A app.ingestion worker --pool=solo --loglevel=info
 > API 与 worker 必须看到同一个原文目录。默认都是仓库下的 `storage/`；
 > 若用 `DOCUMENT_STORAGE_ROOT` 改过，两边要设成同一个值。
 
+---
+
+### 5.1 打开前端页面
+
+前端是原生静态页，位于 `frontend/`：
+
+```text
+frontend/index.html      页面结构
+frontend/styles.css      样式
+frontend/app.js          KB/文档/上传/jobs/SSE/引用/取消
+frontend/design-preview.html  纯设计稿（不接后端）
+```
+
+页面结构、状态机、SSE 字段、截图与异机复现详见 `docs/Day04/03-Web页面与用户流程.md`。
+
+#### 静态托管（由成员五在 app/main.py 中合入）
+
+前端与 API **同源**，不启用 CORS。FastAPI 需要两条路由：
+
+```python
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/static", StaticFiles(directory="frontend"), name="static")
+
+@app.get("/")
+def index():
+    return FileResponse("frontend/index.html")
+```
+
+- `GET /` → `frontend/index.html`
+- `/static/styles.css`、`/static/app.js` → `frontend/` 下的同名文件
+- 前端只写相对路径，不写死 `http://localhost:8000`
+- **成员二不改 `app/main.py`**，托管由成员五统一合入（契约 §6）
+
+#### 灌入演示数据
+
+使用自己的隔离库，不要把演示数据灌进共享库：
+
+```bash
+CELERY_TASK_ALWAYS_EAGER=1 uv run python scripts/seed_eval.py --force
+```
+
+> `--force` 会重建 `eval/` 的评测文档；seed 后用户与工作区 ID 见 `eval/seed_state.json`。
+
+#### 生成访问令牌
+
+优先使用成员五提供的脚本：
+
+```bash
+uv run python scripts/issue_dev_token.py <user_id>
+```
+
+脚本尚未合入时，临时用：
+
+```bash
+uv run python -c "from app.auth.identity import issue_token; print(issue_token('<user_id>'))"
+```
+
+`user_id` 取 `eval/seed_state.json` 的 `ws_a.user_id` 或 `ws_b.user_id`。令牌有效期 1 小时，只存 `sessionStorage`。
+
+#### 打开页面
+
+浏览器访问：
+
+```text
+http://127.0.0.1:8000/?wid=<workspace_id>
+```
+
+`wid` 会预填到登录框；粘贴令牌后进入。本仓库没有账号密码登录，这是 **Mock 身份入口**；工作区 ID 需手填（不做下拉），属于已登记的降级项。
+
+> 如果打开是 404 或没有样式，先确认 `app/main.py` 已按上面的映射挂载了 `/` 与 `/static`。
+
 **关停**：
 
 ```bash
