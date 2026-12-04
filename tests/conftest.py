@@ -29,6 +29,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+# Day04：入库任务默认在投递处同步执行，测试不需要 Redis 和 worker（契约 C7）。
+# 必须在 import app 之前设：eager 与否在每次投递时读环境变量。
+os.environ.setdefault("CELERY_TASK_ALWAYS_EAGER", "1")
+
 from app.auth.identity import issue_token
 from app.main import app
 

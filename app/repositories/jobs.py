@@ -130,3 +130,45 @@ def reset_for_retry(conn: Connection, job_id: str) -> dict:
             (job_id,),
         )
         return cur.fetchone()
+
+
+def get_job_by_version_id(conn: Connection, document_version_id: str) -> dict | None:
+    """只按版本找任务。worker 的兜底路径手里只有 version_id，没有 document_id。"""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM ingestion_jobs "
+            "WHERE document_version_id::text = %s",
+            (document_version_id,),
+        )
+        return cur.fetchone()
+
+
+def lock_document(conn: Connection, document_id: str) -> dict | None:
+    """锁住文档行并返回它所在的库；文档不存在或已删除返回 None。
+
+    `FOR UPDATE` 让同一个文档的两个并发任务串行执行，幂等检查才可靠。
+    必须在事务里调用，否则锁刚拿到就释放了。
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT id::text AS document_id, kb_id::text AS kb_id
+              FROM documents
+             WHERE id = %s::uuid AND deleted_at IS NULL
+               FOR UPDATE
+            """,
+            (document_id,),
+        )
+        return cur.fetchone()
+
+
+def delete_jobs_by_document(conn: Connection, document_id: str) -> int:
+    """B4 删除流程的一步：文档要删了，它的入库任务记录一起删，返回删除行数。
+
+    必须排在"删版本"之前——`ingestion_jobs.document_version_id` 有外键指向版本，
+    先删版本会被外键挡住。
+    """
+    cur = conn.execute(
+        "DELETE FROM ingestion_jobs WHERE document_id = %s::uuid", (document_id,)
+    )
+    return cur.rowcount

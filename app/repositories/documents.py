@@ -9,6 +9,7 @@ from psycopg.rows import class_row, dict_row
 
 from app.models.entities import Document, DocumentVersion, Source
 from app.repositories import indexing as indexing_repo
+from app.repositories import jobs as jobs_repo
 
 _SOURCE_COLUMNS = """
     id::text                AS id,
@@ -267,7 +268,7 @@ def get_version_by_sha(
 
 
 def delete_document_cascade(conn: Connection, document_id: str) -> None:
-    """契约 B4 的 ①②③④，四步在同一事务里。
+    """契约 B4 的 ①②③④，四步在同一事务里（Day04 在②③之间多一步删入库任务）。
 
     ①②③ 即便只做逻辑删除也必须执行——否则索引里还留着正文，
     表现就是“删了还能搜到”（AUTH-10 专测）。
@@ -279,6 +280,8 @@ def delete_document_cascade(conn: Connection, document_id: str) -> None:
     )
     # ② 删片段（SQL 由成员三维护，见 repositories/indexing.py）
     indexing_repo.delete_chunks_by_document(conn, document_id)
+    # ②' 删入库任务记录（Day04）：它外键指向版本，必须排在③之前
+    jobs_repo.delete_jobs_by_document(conn, document_id)
     # ③ 删版本
     conn.execute(
         "DELETE FROM document_versions WHERE document_id = %s::uuid", (document_id,)

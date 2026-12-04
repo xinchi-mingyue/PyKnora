@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import unicodedata
 from pathlib import Path
@@ -28,13 +29,19 @@ from psycopg import Connection
 from app import errors
 from app.models.entities import Document, DocumentVersion, KnowledgeBase
 from app.repositories import documents as document_repo
+from app.repositories import jobs as jobs_repo
 from app.repositories import knowledge_bases as kb_repo
 from app.services import index_migration
 from app.services.indexing import DEFAULT_CHUNK_CFG, index_version
 
 MAX_CONTENT_BYTES = 1024 * 1024
 ALLOWED_SUFFIXES = {".txt": "text/plain", ".md": "text/markdown"}
-STORAGE_ROOT = Path(__file__).resolve().parents[2] / "storage"
+# 原文落盘目录。可用 DOCUMENT_STORAGE_ROOT 覆盖——API 与 Celery worker 是两个进程，
+# 必须看到同一个目录，否则 worker 取不到刚上传的原文。
+STORAGE_ROOT = Path(
+    os.environ.get("DOCUMENT_STORAGE_ROOT")
+    or Path(__file__).resolve().parents[2] / "storage"
+)
 
 BOM = "\ufeff"
 _IDEOGRAPHIC_SPACE = 0x3000
@@ -263,18 +270,30 @@ def import_document(
             parse_status="pending",
         )
         document_repo.set_current_version(conn, document.id, version.id)
-        # 交付①：切分建索引（新库自动建 G1 并激活），并回写 ready
-        indexed_status = _index_new_version(conn, kb, version.id, filename, content)
     except Exception:
         # 事务会回滚，但已经落盘的文件要自己收拾
         _discard_original(relative_key)
         raise
 
+    # 交付①：切分建索引改走异步入库（Day04 契约 C3）。
+    # 延迟导入：ingestion_service 要用本模块的 read_original / _index_new_version。
+    from app.services import ingestion_service
+
+    job = ingestion_service.register_and_enqueue(
+        conn,
+        workspace_id=kb.workspace_id,
+        document_id=document.id,
+        document_version_id=version.id,
+    )
+    # 投递后重新读版本：eager 模式下任务已同步跑完，状态可能已是 ready / failed
+    version = document_repo.get_version(conn, version.id) or version
+
     return {
         "document_id": document.id,
         "version_id": version.id,
         "version_no": version.version_no,
-        "status": indexed_status,
+        "status": _public_status(version.parse_status),
+        "job_id": job["job_id"],
     }
 
 
@@ -301,6 +320,7 @@ def add_version(
             "version_id": existing.id,
             "version_no": existing.version_no,
             "status": _public_status(existing.parse_status),
+            "job_id": None,
         }
 
     version_id = str(uuid4())
@@ -327,21 +347,29 @@ def add_version(
             parse_status="pending",
         )
         document_repo.set_current_version(conn, document.id, version.id)
-        # 交付①：新版本也要切分建索引，否则检索只找得到旧版本
-        kb = kb_repo.get_kb(conn, document.kb_id)
-        indexed_status = _public_status(version.parse_status)
-        if kb is not None:
-            indexed_status = _index_new_version(conn, kb, version.id, filename, content)
+        # 交付①：新版本也要切分建索引，否则检索只找得到旧版本——
+        # Day04 起改走异步入库，在下面投递
     except Exception:
         _discard_original(relative_key)
         raise
+
+    from app.services import ingestion_service
+
+    job = ingestion_service.register_and_enqueue(
+        conn,
+        workspace_id=document.workspace_id,
+        document_id=document.id,
+        document_version_id=version.id,
+    )
+    version = document_repo.get_version(conn, version.id) or version
 
     return {
         "result": "created",
         "document_id": document.id,
         "version_id": version.id,
         "version_no": version.version_no,
-        "status": indexed_status,
+        "status": _public_status(version.parse_status),
+        "job_id": job["job_id"],
     }
 
 
@@ -385,6 +413,7 @@ def retry_document(conn: Connection, document: Document) -> dict:
     except Exception as exc:  # noqa: BLE001 - 重新处理的任何失败都要落版本状态，不能抛 500
         reason = str(exc)[:500] or exc.__class__.__name__
         mark_version_status(conn, version.id, "failed", reason)
+        _sync_job_status(conn, version.id, "failed", error_message=reason)
         return {
             "document_id": document.id,
             "version_id": version.id,
@@ -392,11 +421,24 @@ def retry_document(conn: Connection, document: Document) -> dict:
             "failure_reason": reason,
         }
 
+    _sync_job_status(conn, version.id, "ready")
     return {
         "document_id": document.id,
         "version_id": version.id,
         "status": "ready",
     }
+
+
+def _sync_job_status(
+    conn: Connection, version_id: str, status: str, *, error_message: str | None = None
+) -> None:
+    """Day04 契约 C6：G4 重试改了版本状态，同一版本的 job 要跟着对齐。
+
+    否则会出现"文档已 ready、GET /jobs/{id} 还显示 failed"。没有 job 行就不做。
+    """
+    job = jobs_repo.get_job_by_version_id(conn, version_id)
+    if job is not None:
+        jobs_repo.mark_job(conn, job["job_id"], status, error_message=error_message)
 
 
 def mark_version_status(
