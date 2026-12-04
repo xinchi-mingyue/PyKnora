@@ -3,7 +3,7 @@
 当前范围（骨架）：
 - 只评测检索层：answer 题看 top-5 是否覆盖 expected_facts；deny 看 404；abstain 看是否无命中。
 - 问答层（证据门控/引用）由成员四接入后，再在同一 cases 结构上扩展。
-- `--mode` 支持 keyword / trgm / fusion，三种都走真实检索路径。
+- `--mode` 支持 keyword / keyword_terms / trgm / fusion，三种都走真实检索路径。
 
 用法：
     uv run python eval/run_eval.py seed
@@ -234,7 +234,9 @@ def main() -> int:
 
     run_parser = sub.add_parser("run", help="跑一遍评测")
     run_parser.add_argument(
-        "--mode", default="keyword", choices=["keyword", "trgm", "fusion"]
+        "--mode",
+        default="keyword",
+        choices=["keyword", "keyword_terms", "trgm", "fusion"],
     )
     run_parser.add_argument(
         "--out", default="eval/results/baseline_keyword.json", type=Path

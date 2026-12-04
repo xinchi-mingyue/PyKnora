@@ -131,7 +131,7 @@ def list_searchable_documents(
         return cur.fetchall()
 
 
-_SEARCH_MODES = ("keyword", "trgm", "fusion")
+_SEARCH_MODES = ("keyword", "keyword_terms", "trgm", "fusion")
 
 # keyword：整句子串匹配，按 chunk_no 排序——与 Day02 行为逐字一致。
 # 注意这是"可用性基线"，不是"相关性排序"：自然语言问句几乎不会原样出现在正文里。
@@ -143,6 +143,32 @@ _KEYWORD_SEARCH_SQL = """
       AND document_version_id::text = ANY(%(version_ids)s)
       AND content ILIKE %(pattern)s
     ORDER BY chunk_no
+    LIMIT %(top_k)s
+"""
+
+# keyword_terms：关键词 OR 召回，按「命中词数 / 词数」排序——只用 ILIKE，
+# 不调用 similarity()，所以不依赖 pg_trgm。keyword 整句匹配对自然语言问句
+# 几乎必空（45 题 0 命中），这个模式给出"纯关键词路线"自己的可用数值。
+# score 与 fusion 的第一项同口径（都在 [0,1]），但不掺整句相似度。
+_KEYWORD_TERMS_SEARCH_SQL = """
+    SELECT id, generation_id, document_version_id, chunk_no, content,
+           source_position, score
+    FROM (
+        SELECT c.id::text AS id,
+               c.generation_id::text AS generation_id,
+               c.document_version_id::text AS document_version_id,
+               c.chunk_no, c.content, c.source_position,
+               (SELECT count(*)
+                  FROM unnest(%(patterns)s::text[]) AS p
+                 WHERE c.content ILIKE p)::float8
+               / %(term_count)s::float8 AS score
+          FROM indexed_chunks c
+         WHERE c.generation_id::text = %(generation_id)s
+           AND c.document_version_id::text = ANY(%(version_ids)s)
+           AND c.content ILIKE ANY(%(patterns)s::text[])
+    ) AS scored
+    WHERE score >= %(min_score)s
+    ORDER BY score DESC, chunk_no, id
     LIMIT %(top_k)s
 """
 
@@ -316,6 +342,8 @@ def search_chunks(
 
     参数
         mode: "keyword"（默认）整句子串 ILIKE + 按 chunk_no 排序，与 Day02 完全一致；
+              "keyword_terms" 用同一套抽词做 OR 召回，按命中词数/词数排序，
+                            不依赖 pg_trgm；抽词失败时退化为整句 ILIKE；
               "trgm" 按 pg_trgm 相似度降序，并返回真实分数；
               "fusion" 先抽低 df 关键词召回，再按 w1×词命中率 + w2×整句相似度排序。
         min_score: 对 trgm / fusion 生效的分数下限。默认 0.0 等于不过滤
@@ -340,7 +368,9 @@ def search_chunks(
     if not document_version_ids:
         return []
     if mode not in _SEARCH_MODES:
-        raise ValueError(f"未知检索模式：{mode!r}，只支持 keyword / trgm / fusion")
+        raise ValueError(
+            f"未知检索模式：{mode!r}，只支持 keyword / keyword_terms / trgm / fusion"
+        )
 
     params: dict[str, Any] = {
         "generation_id": generation_id,
@@ -351,6 +381,23 @@ def search_chunks(
         sql = _TRGM_SEARCH_SQL
         params["query"] = query
         params["min_score"] = min_score
+    elif mode == "keyword_terms":
+        terms = _fusion_terms(
+            conn,
+            generation_id,
+            document_version_ids,
+            query,
+            fusion_top_terms,
+            FUSION_MAX_DF_RATIO,
+        )
+        if terms:
+            sql = _KEYWORD_TERMS_SEARCH_SQL
+            params["patterns"] = [f"%{term}%" for term in terms]
+            params["term_count"] = len(terms)
+            params["min_score"] = min_score
+        else:  # 抽词失败 → 退化为整句 ILIKE，绝不调用 similarity()
+            sql = _KEYWORD_SEARCH_SQL
+            params["pattern"] = f"%{query}%"
     elif mode == "fusion":
         terms = _fusion_terms(
             conn,
@@ -379,7 +426,8 @@ def search_chunks(
     with conn.cursor() as cur:
         cur.execute(sql, params)
         rows = cur.fetchall()
-    # keyword 分支只 SELECT 6 列，score 走 dataclass 默认值 None。
+    # keyword 分支（及 keyword_terms 的退化路径）只 SELECT 6 列，
+    # score 走 dataclass 默认值 None。
     return [IndexedChunk(*row) for row in rows]
 
 
