@@ -8,6 +8,7 @@
 其余索引构建/切换仍留给成员三。
 """
 
+import os
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -224,6 +225,45 @@ _FUSION_DF_SQL = """
      GROUP BY t.term
 """
 
+# df 抽词的快路径：语义与原 SQL 完全等价，只换谓词。
+#
+# 病根：`ILIKE ('%' || term || '%')` 的 pattern 是运行时拼接，CROSS JOIN 出来的
+#   每一行（候选词数 × 片段数，中位 2244、最长 6052）都是一个新 pattern，
+#   PostgreSQL 每次都要重新解析通配符、做大小写折叠；而 FILTER 对全部行求值，
+#   不会因为多数候选词 df=0 就提前退出。
+# 治法：lower(content) 在 CTE 里对每个片段只算一次（6052 次 → 68 次），
+#   比较改用 strpos（纯子串搜索，无 pattern 解析）。中文语料上
+#   `strpos(lower(a), lower(b)) > 0` 与 `a ILIKE '%'||b||'%'` 等价。
+# 实测（35 题 × 5 轮，见 docs/Day04/06-优化选型与前后对比.md §2.3.4）：
+#   P50 8.91 → 2.68 ms（−70%），逐样本配对差 175/175 全为正。
+#
+# 为什么 term 保留原始大小写：下游 _fusion_terms 用 order={term: index} 把结果
+#   映回原候选列表，返回小写 term 会直接 KeyError。lower 只在谓词里对 term 求值。
+_FUSION_DF_SQL_FAST = """
+    WITH scope AS (
+        SELECT lower(content) AS lc
+          FROM indexed_chunks
+         WHERE generation_id::text = %(generation_id)s
+           AND document_version_id::text = ANY(%(version_ids)s)
+    ),
+    tot AS (SELECT count(*) AS n FROM scope)
+    SELECT t.term,
+           count(*) FILTER (WHERE strpos(s.lc, lower(t.term)) > 0) AS df,
+           (SELECT n FROM tot) AS total
+      FROM (SELECT unnest(%(terms)s::text[]) AS term) AS t
+     CROSS JOIN scope AS s
+     GROUP BY t.term
+"""
+
+# 开关（契约 E5 要求评审现场能切）：0 = 回退原 ILIKE 实现，其余 = 快路径。
+# 模块级读取 —— 改环境变量后必须重启进程才生效，见 06 §3.2。
+FUSION_DF_FASTPATH = os.getenv("FUSION_DF_FASTPATH", "1") != "0"
+
+
+def _fusion_df_sql() -> str:
+    """按开关返回 df 抽词 SQL。做成函数而不是在调用处写三元式，便于测试替换开关。"""
+    return _FUSION_DF_SQL_FAST if FUSION_DF_FASTPATH else _FUSION_DF_SQL
+
 # 召回用 ILIKE ANY（命中任一词即可），排序用融合分：
 #   score = w1 × (命中词数 / 词数) + w2 × similarity(整句)
 # 第一项是"问句里的信息有多少落在片段里"，分子分母都只看问句，不吃片段长度。
@@ -307,7 +347,7 @@ def _fusion_terms(
         return []
     with conn.cursor() as cur:
         cur.execute(
-            _FUSION_DF_SQL,
+            _fusion_df_sql(),
             {
                 "generation_id": generation_id,
                 "version_ids": [str(v) for v in version_ids],

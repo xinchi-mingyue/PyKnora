@@ -8,6 +8,9 @@
 抽词是纯函数，单独测；检索行为走与 M3-1 相同的 conftest 夹具。
 """
 
+import pytest
+
+from app.repositories import indexing
 from app.repositories.indexing import (
     FUSION_W1,
     FUSION_W2,
@@ -128,3 +131,41 @@ def test_fusion_respects_version_scope(client, tokens, ids):
     chunk_ids = [i["chunk_id"] for i in r.json()["items"]]
     assert ids["chunk_b"] in chunk_ids
     assert ids["deleted_citation"] not in chunk_ids
+
+
+# ---------------------------------------------------------------- df 快路径（M3-4）
+
+
+def test_fusion_df_switch_selects_expected_sql(monkeypatch):
+    """开关只切换 SQL 常量，不做别的分支——保证现场切换时行为可预期。"""
+    monkeypatch.setattr(indexing, "FUSION_DF_FASTPATH", True)
+    assert indexing._fusion_df_sql() is indexing._FUSION_DF_SQL_FAST
+    monkeypatch.setattr(indexing, "FUSION_DF_FASTPATH", False)
+    assert indexing._fusion_df_sql() is indexing._FUSION_DF_SQL
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "住宿报销上限多少",          # 纯中文，候选词少
+        "在同一单位连续干满十年的员工续签合同时可以要求签订哪种类型的劳动合同",  # 长问句，候选词最多
+        "婚假多少天",                # 3 字短问句，候选词极少
+        "公司注册资本是多少？",      # 含标点与"注册资本"这类低 df 词
+    ],
+)
+def test_fusion_df_fastpath_returns_identical_results(client, tokens, ids, monkeypatch, query):
+    """快路径与原 ILIKE 实现必须返回逐字段相同的结果。
+
+    strpos(lower(a), lower(b)) > 0 与 a ILIKE '%'||b||'%' 在语义上等价，
+    前提是 b 里不含 ILIKE 元字符（% 和 _ 已被 _TERM_SPLIT_RE 切掉）。
+    如果这条红了，说明某个中文/标点边界上两者不等价——必须先修正确性，
+    不能当成"优化的正常波动"。
+    """
+    monkeypatch.setattr(indexing, "FUSION_DF_FASTPATH", True)
+    fast = _search(client, tokens, ids, query=query, mode="fusion").json()["items"]
+    monkeypatch.setattr(indexing, "FUSION_DF_FASTPATH", False)
+    slow = _search(client, tokens, ids, query=query, mode="fusion").json()["items"]
+
+    assert [(i["chunk_id"], i["score"]) for i in fast] == [
+        (i["chunk_id"], i["score"]) for i in slow
+    ]
