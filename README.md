@@ -119,12 +119,15 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/001_init.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/002_add_failure_reason.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/003_day03_chat.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/004_day03_trgm.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/005_ingestion_jobs.sql
 ```
 
-**验证数据库**（Python 脚本，确认 Day02+Day03 共 13 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
+**验证数据库**（Python 脚本，确认 Day02–Day04 共 14 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
 
 ```bash
 uv run python scripts/check_db.py
+# 校验隔离库时用环境变量指定连接串，不改 .env：
+# DATABASE_URL=postgresql://postgres:pyknora123@localhost:5433/pyknora_test uv run python scripts/check_db.py
 ```
 
 **验证**（psql 命令行，直接查看表清单）：
