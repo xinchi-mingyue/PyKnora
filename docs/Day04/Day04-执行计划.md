@@ -113,7 +113,7 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 
 ```
 中间件：取 X-Request-ID（须匹配安全模式），否则生成 UUID4 → 写入 request.state → 响应回填
-错误体：{"code": "RESOURCE_NOT_FOUND", "message": "知识库不存在或不可访问", "request_id": "req-xxx"}
+错误体：{"code": "not_found", "message": "知识库不存在或不可访问", "request_id": "req-xxx"}   # code 一律小写
 ```
 
 **不允许**靠错误体区分"资源不存在"和"无权限"——跨工作区一律 404，防枚举。
@@ -715,5 +715,6 @@ docker-compose.yml               改造：新增 redis
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.4 | 2026-12-04 | 订正 §4.3 错误体示例：code 用本仓库的小写 `not_found`，不是讲义的 `RESOURCE_NOT_FOUND` |
 | v0.3 | 2026-12-04 | 按契约 v1.2 订正一处事实错误：文档状态在 `document_versions.parse_status`，不在 `documents.status`（§4.1）。其余以 `00-波次0契约对齐.md` v1.2 为准 |
 | v0.2 | 2026-12-04 | **修订**（复核 Day03/12-04 实际仓库状态后纠正）：① 新迁移编号 004→**005**（004 已被 `004_day03_trgm.sql` 占用）；② 起点状态更新（417→**511** passed、`master=cf01724`/`dev=766a9c7`、检索四模式含 fusion 与 keyword_terms）；③ 启动命令换成本仓库真实命令（去掉参考仓库的 `pyknora-migrate`/`--locked`/`--all-packages`，改 psql 迁移 + `uv run`）；④ Celery app 定位统一定死 `app/ingestion.py`（与 `-A app.ingestion` 对应）；⑤ compose 任务从"新建"改为"改造现有 `docker-compose.yml`"（保留 postgres 服务与 `pyknora_pgdata` 卷，新增 redis 加固+AOF）；⑥ M1-2 身份链路改为 HMAC 令牌（本仓库无 JWT/session）；⑦ 任务体去掉 embedding/向量库（本仓库无），改为 解析→切片→写代次→切 active；⑧ SSE 增加"门控先于流式"与 abstained 文案约束；`budget` 定为 stub 展示值并登记 SAFE-09；已知缺口清单补 SAFE-09；⑨ 新增 §5.8 G4 与 jobs retry 的边界；⑩ §9.3 候选表标注 Embedding/并发类不适用、新增检索缓存候选与三条既有事实；⑪ 病句（§七 前端路径）与错别字（团长→组长）修复；⑫ 共享库纪律写入 §5.6/§8.2；⑬ 骨架清单与 `app/` 实际文件对齐（无 `migrate.py`、`docker-compose.yml` 已有） |
