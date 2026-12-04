@@ -136,7 +136,7 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # dev 当前期望 505 passed，0 skipped，0 xfailed
+uv run pytest -q              # dev 当前期望 511 passed，0 skipped，0 xfailed
 ```
 
 > 旧的 2 条 xfail（代次切换/回滚的 HTTP 入口）已随契约 v0.4 关闭，当前 **0 xfailed**。
@@ -210,7 +210,7 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 | 成员三 · 基线检索与优化 | ✅ `score`+`mode`（keyword/trgm/fusion）、基线与候选评测、选型报告（`01`/`03`/`04`） |
 | 成员四 · 证据门控与引用 | ✅ 五类门控规则、`[E1]..[En]` 编号、落库前 8 类剔除、读取端点版本+`quote_hash` 复核（G-3 关闭） |
 | 成员五 · 框架与集成 | ✅ 会话/运行接口、stub 网关、评测框架、CI、G4 重试、最终集成与硬门槛自查 |
-| 检索优化结果 | keyword Recall@5 **0.0000** → trgm **0.7714** → fusion **0.9143**；deny 5/5；hit 级退化 0 条 |
+| 检索优化结果 | keyword Recall@5 **0.0000** → trgm **0.7714** → fusion **0.9143**；另有 keyword_terms **0.8571**（12-04 追加，不依赖 pg_trgm）；deny 5/5；hit 级退化 0 条 |
 | 测试 | **505 passed, 0 skipped, 0 xfailed** |
 
 **Day 3 交付文档**（`docs/Day03/`）：`00-开工约定.md`、`00-硬门槛自查.md`、`01-优化选型.md`、
@@ -227,4 +227,5 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 uv run python eval/run_eval.py run --mode keyword --out /tmp/baseline_keyword.json
 uv run python eval/run_eval.py run --mode trgm    --out /tmp/candidate_trgm.json
 uv run python eval/run_eval.py run --mode fusion  --out /tmp/candidate_fusion.json
+uv run python eval/run_eval.py run --mode keyword_terms --out /tmp/candidate_keyword_terms.json   # 2026-12-04 追加：Recall@5 0.8571
 ```
