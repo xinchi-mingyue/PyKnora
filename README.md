@@ -117,9 +117,11 @@ docker compose up -d
 ```bash
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/001_init.sql
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/002_add_failure_reason.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/003_day03_chat.sql
+docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/004_day03_trgm.sql
 ```
 
-**验证数据库**（Python 脚本，确认 9 张表 + `failure_reason` 列齐全）：
+**验证数据库**（Python 脚本，确认 Day02+Day03 共 13 张表 + `failure_reason` 列 + `pg_trgm` 扩展齐全）：
 
 ```bash
 uv run python scripts/check_db.py
@@ -134,10 +136,10 @@ docker exec -it pyknora-db psql -U postgres -d pyknora -c "\dt"
 **跑测试**：
 
 ```bash
-uv run pytest -q              # dev 分支期望 406 passed，0 skipped，0 xfailed
+uv run pytest -q              # dev 当前期望 505 passed，0 skipped，0 xfailed
 ```
 
-> 2 个 xfail 是"代次切换/回滚的 HTTP 入口今天未开放"（AUTH-11 HTTP 侧、E2E-04），属已知范围外。
+> 旧的 2 条 xfail（代次切换/回滚的 HTTP 入口）已随契约 v0.4 关闭，当前 **0 xfailed**。
 > 跑 lint / 覆盖率前先装 CI 工具：`uv sync --group ci`。
 
 **启动服务**：
@@ -177,7 +179,7 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 | 成员三 · 文档处理与索引 | ✅ 解析/切分/增量判定/片段写入；代次 G1/G2 构建、四项校验、原子切换、回滚（数据层） |
 | 成员四 · 检索与引用 | ✅ 授权检索（先限定范围再查）、来源位置、引用二次鉴权 |
 | 成员五 · 骨架与集成 | ✅ 契约 v0.3、测试夹具、AUTH-01～12、E2E 九步、CI、最终集成 |
-| 测试 | **406 passed, 0 skipped, 0 xfailed**（dev 全量，0 failed） |
+| 测试 | **406 passed, 0 skipped, 0 xfailed**（Day02 收口）；当前 `dev` 为 **505 passed**（含 Day03 全部改动） |
 | CI | GitHub Actions：`lint`（ruff format/check）、`test`（真实 PG + 迁移幂等 + pytest）、`gitleaks`；任何分支 push 都触发 |
 | 分支模型 | `master` = 稳定/交付分支（不接日常改动）；`dev` = 日常开发集成分支（所有人从这里开分支、PR 回这里）；`archive` = 历史制作记录（原 main，冻结） |
 
@@ -193,7 +195,36 @@ docker exec -i pyknora-db psql -U postgres -d pyknora < scripts/reset_db.sql
 `06-AI协作记录.md`（五人均已填）、`07-未完成与风险清单.md`、两份交接单（08-2A / 08-2B）、
 每人一份 `个人/成员X-数据流分析.md`。
 
-**今天没做（刻意留到 Day3+，详见 07）**：KB 详情与失败重试接口（G1/G4）、代次切换的 HTTP 入口、
-向量检索与 embedding、三格式上传入口、前端、工作区/成员管理接口；services 层的 SQL 下沉（N2 债务）。
+**Day2 时没做（留到 Day3+，详见 07）**：KB 详情（G1）、文档详情（G5）、任务历史表（S4）、
+正文存储决策（S7）、向量检索与 embedding（N4）、三格式上传入口（N5）、前端（N6）、
+工作区/成员管理接口（N1）；services 层的 SQL 下沉（N2 债务）。
 - 技术选型（Vue / FastAPI / PostgreSQL / pgvector / Docker）**全部是初步建议**，状态见 05，未升级为结论。
-- 下一步：先确认 3.1 的四个口径和第 3 节其余待确认项，再进入 TDD（技术设计）。
+
+**Day 3 已完成收口（2026-12-03，集成分支 `dev`）**
+
+| 项 | 状态 |
+|---|---|
+| 数据库 | 13 张表（新增 `003`：conversations/messages/message_citations/agent_runs；`004`：pg_trgm）；迁移两遍幂等实测通过 |
+| 成员一 · 权限与拒答安全 | ✅ deny/abstain/注入/停止条件/引用二次授权 23 条安全用例（`07` 报告）；SAFE-03/09 未实现已如实登记 |
+| 成员二 · 评测集与失败台账 | ✅ 45 题口径文档（`02`）、失败样本复测台账（`05`），数据源统一到 `65c2308` 同批次 |
+| 成员三 · 基线检索与优化 | ✅ `score`+`mode`（keyword/trgm/fusion）、基线与候选评测、选型报告（`01`/`03`/`04`） |
+| 成员四 · 证据门控与引用 | ✅ 五类门控规则、`[E1]..[En]` 编号、落库前 8 类剔除、读取端点版本+`quote_hash` 复核（G-3 关闭） |
+| 成员五 · 框架与集成 | ✅ 会话/运行接口、stub 网关、评测框架、CI、G4 重试、最终集成与硬门槛自查 |
+| 检索优化结果 | keyword Recall@5 **0.0000** → trgm **0.7714** → fusion **0.9143**；deny 5/5；hit 级退化 0 条 |
+| 测试 | **505 passed, 0 skipped, 0 xfailed** |
+
+**Day 3 交付文档**（`docs/Day03/`）：`00-开工约定.md`、`00-硬门槛自查.md`、`01-优化选型.md`、
+`02-固定评测集与口径.md`、`03-基线评测报告.md`、`04-优化前后对比.md`、`05-失败样本记录.md`、
+`06-可信证据与引用设计.md`、`07-拒答停止与安全测试.md`、`08-AI协作与问题清单.md`、
+`08-成员四-证据与引用交接单.md`、`Day03-执行计划.md`。
+
+**Day3 已知缺口（如实登记，详见 `08` §8）**：语义充分性判别器（SAFE-03）、超时/次数预算（SAFE-09）、
+历史消息撤权复查（SAFE-07）、SSE 流式、跨进程取消、完整向量检索。
+
+**评测复跑**（前置：库内评测片段数 = 225）：
+
+```bash
+uv run python eval/run_eval.py run --mode keyword --out /tmp/baseline_keyword.json
+uv run python eval/run_eval.py run --mode trgm    --out /tmp/candidate_trgm.json
+uv run python eval/run_eval.py run --mode fusion  --out /tmp/candidate_fusion.json
+```

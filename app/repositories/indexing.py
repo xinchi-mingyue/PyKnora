@@ -79,6 +79,23 @@ def get_chunk_context(conn: Connection, chunk_id: str) -> dict | None:
 #       避免 psycopg 把 uuid 对象和 text 参数混用导致 "operator does not exist: text = uuid"。
 
 
+def get_current_version_id(conn: Connection, document_id: str) -> str | None:
+    """文档当前活动版本 id；文档不存在返回 None。
+
+    引用复核用它判断「引用的还是不是当前版本」：切换版本后旧引用必须失效
+    （讲义 6.5 / 硬门槛 3）。
+    """
+    sql = """
+        SELECT current_version_id::text
+        FROM documents
+        WHERE id::text = %s
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql, (document_id,))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
 def get_searchable_scope(conn: Connection, kb_id: str) -> dict | None:
     """取知识库的可检索范围：真实 workspace_id、active 代次、是否已删除。"""
     sql = """
