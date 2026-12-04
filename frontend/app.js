@@ -794,6 +794,15 @@
       retryButton.addEventListener("click", () => retryDoc(doc, retryButton));
       actions.appendChild(retryButton);
     }
+
+    // 删除入口：后端 Day02 就有 DELETE /documents/{did}，前端一直没接，只能调接口。
+    // 只给能写的角色看（读者看不到按钮，服务端仍会再拦一次）。
+    if (currentRole() === "admin" || currentRole() === "contributor") {
+      const deleteButton = el("button", "link danger", "删除");
+      deleteButton.type = "button";
+      deleteButton.addEventListener("click", () => deleteDoc(doc, deleteButton));
+      actions.appendChild(deleteButton);
+    }
     actionCell.appendChild(actions);
 
     tr.append(docCell, versionCell, statusCell, timeCell, actionCell);
@@ -891,6 +900,29 @@
     }
   }
 
+  async function deleteDoc(doc, button) {
+    const name = doc.logical_name || "未命名文档";
+    // 逻辑删除会同时清掉片段，引用过它的旧回答也会失效，所以必须二次确认
+    const ok = window.confirm(
+      `删除《${name}》？\n\n删除后该文档不再可检索，引用它的旧回答会显示为“原文档已删除”。`,
+    );
+    if (!ok) return;
+
+    button.disabled = true;
+    try {
+      await api(`/documents/${encodeURIComponent(doc.document_id)}`, { method: "DELETE" });
+      state.jobByDoc.delete(doc.document_id);
+      state.pollByDoc.delete(doc.document_id);
+      $("detail-dialog").close();
+      toast("已删除", "success");
+      await loadDocs();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   // ---------------------------------------------------------------- upload / jobs
 
   const UPLOAD_SUFFIXES = [".pdf", ".docx", ".txt", ".md", ".html", ".htm"];
@@ -952,7 +984,14 @@
     const started = Date.now();
     try {
       while (Date.now() - started < 60000) {
-        const job = await api(`/jobs/${encodeURIComponent(jobId)}`);
+        let job;
+        try {
+          job = await api(`/jobs/${encodeURIComponent(jobId)}`);
+        } catch (err) {
+          // 文档被删时任务记录也一起删了：这不是错误，直接安静退出
+          if (err instanceof ApiError && err.status === 404) return;
+          throw err;
+        }
         state.jobByDoc.set(documentId, job);
         renderDocs();
         if (job.status === "ready" || job.status === "failed") {
