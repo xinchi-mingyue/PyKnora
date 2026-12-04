@@ -575,6 +575,12 @@ def _purge(conn, ws: str) -> None:
             " SELECT id FROM knowledge_bases WHERE workspace_id = %s)",
             (ws,),
         )
+        # 入库任务记录外键指向版本，必须排在删版本之前（Day04）
+        cur.execute(
+            "DELETE FROM ingestion_jobs WHERE document_id IN ("
+            " SELECT id FROM documents WHERE workspace_id = %s)",
+            (ws,),
+        )
         cur.execute(
             "DELETE FROM document_versions WHERE document_id IN ("
             " SELECT id FROM documents WHERE workspace_id = %s)",
