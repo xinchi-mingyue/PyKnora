@@ -11,7 +11,7 @@
 
 ## 一、目标与定位
 
-一句话：**把前三天的模块连成一个能运行、能演示、能测量的产品**——浏览器里完成登录、建库、上传、问答、看引用、能取消，并且别人照文档能复现启动，性能优化有真实前后对照。
+一句话：**把前三天的模块连成一个能运行、能演示、能测量的产品**——浏览器里粘贴令牌、建库、上传、问答、看引用、能取消，并且别人照文档能复现启动，性能优化有真实前后对照。
 
 Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么可信"，Day04 回答"**产品如何真正运行、部署和优化**"。
 
@@ -69,7 +69,7 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 1. **前端用原生静态 HTML/CSS/JS**，放 `frontend/`，由 FastAPI 同源托管。理由：讲义"课堂参考栈"允许、零构建、异机复现最容易。React 列为可选进阶，不纳入今天。
 2. **不引入 embedding / 向量列 / Rerank**。沿用现有四模式检索，向量检索列为未实现交接 Day5。
 3. **SSE 同一端点两种模式**：`{"content":"...","stream":true}` 且 `Accept: text/event-stream` 返回 SSE；否则仍返回 JSON。事件流是唯一事实来源，不写第二套逻辑。
-4. **Celery 异步入库纳入本轮**（配套教程已给完整落地方案），使"上传 → processing → ready"链路成立。若 16:00 前未跑通，启用降级方案：保留同步入库 + 如实标注"无 processing 状态"，优先保 SSE/Web/Compose。
+4. **Celery 异步入库纳入本轮**（配套教程已给完整落地方案），使"上传 → 排队/处理中 → ready"链路成立。若 16:00 前未跑通，启用降级方案：API 以 `CELERY_TASK_ALWAYS_EAGER=1` 启动、不起 worker，前端如实标注"同步模式"，优先保 SSE/Web/Compose。
 5. **性能优化只做一项**，且必须由实测瓶颈驱动；没有改善允许提交"未改善、保留基线"。**Day03 已做过检索优化（trgm/fusion），今天不重做检索选型。**
 6. **模型默认 stub**；演示可接真实模型，但性能与质量基线仍以 stub 为准，不混用。
 
@@ -181,8 +181,8 @@ PyKnora/
 │   └── （既有 Day02/Day03 全部 511 条测试）
 ├── eval/
 │   ├── rag_eval_set.json / baseline_config.yaml   已有（只追加 `day04:` 顶层键，原键不动）
-│   ├── results/day04_baseline.json                 待建（成员三）
-│   └── results/day04_candidate.json                待建（成员三）
+│   ├── results/day04_baseline_r1..r3.json       待建（成员三，三次运行）
+│   └── results/day04_candidate_r1..r3.json     待建（成员三，三次运行）
 └── docs/Day04/                          待建 → 9 份（组长成员五汇总）
 ```
 
@@ -302,7 +302,9 @@ queued → running → ready
 
 ### 6.2 前端为什么用 `fetch` 不用 `EventSource`
 
-`EventSource` 只支持 GET 且不能自定义请求头；本端点要 POST 且带 `Authorization: Bearer` + `X-Workspace-ID`。分帧解析要点：按 `\n\n` 切 buffer，处理跨块 UTF-8、多行 `data:`、注释心跳、异常 JSON；用 `textContent` 追加文本，避免把模型输出当 HTML 执行。
+`EventSource` 只支持 GET 且不能自定义请求头；本端点要 POST 且带 `Authorization: Bearer`（本仓库没有 `X-Workspace-ID` 头，工作区由路径里的 `wid` 加令牌里的成员关系确定）。分帧解析要点：按 `
+
+` 切 buffer，处理跨块 UTF-8、多行 `data:`、注释心跳、异常 JSON；用 `textContent` 追加文本，避免把模型输出当 HTML 执行。
 
 ### 6.3 取消的四层链路
 
@@ -420,7 +422,7 @@ curl -i http://127.0.0.1:8000/healthz
 | Recall@5 / 拒答 | Day03 固定评测集，不重标 |
 | 引用 | **不出数字**：评测集无引用标注。改为 `quote_hash` 复核 + CIT-01/02，只报通过/不通过 |
 
-至少 3 轮；P95 用小样本不稳定，要同时给原始列表、中位数、最大值并说明局限。百分位用 nearest-rank，换工具时报告差异。
+三次运行、六个文件（基线与候选各 `_r1..r3`）。报告里两种口径都给：三轮各自的 p50/p95，以及合并后的 p50/p95。小样本 P95 不稳定，要同时给原始列表、中位数、最大值并说明局限。百分位用 nearest-rank，换工具时报告差异。两个门控变量只在测量的终端里设，**不写进 `.env`**。
 
 ### 9.3 优化候选（按本仓库实际瓶颈选）
 
@@ -610,7 +612,7 @@ docker-compose.yml               改造：新增 redis
 | `tests/test_ingestion.py` | eager 幂等 + 真实 worker |
 | `tests/test_api_contract.py` | API-01～04 |
 | `tests/test_perf_regression.py` | 质量与安全回归 |
-| `eval/results/day04_baseline.json` / `day04_candidate.json` | 真实前后对照 |
+| `eval/results/day04_baseline_r1..r3.json` / `day04_candidate_r1..r3.json` | 真实前后对照，各三次运行 |
 
 ### 12.3 文档（`docs/Day04/`，9 份，带负责人）
 
@@ -648,7 +650,7 @@ docker-compose.yml               改造：新增 redis
 ### 演示脚本（8 步）
 
 1. 展示运行中的 postgres/redis 容器、宿主机 API/worker 进程与健康检查；
-2. 打开页面，确认可信登录身份；
+2. 打开页面，粘贴令牌、填工作区 `id`；口头说明这是 Mock 身份入口；
 3. 建库，上传《员工手册v2》，看状态到 `ready`；
 4. 问发薪日，展示回答与引用（已接 SSE 则展示逐步输出）；
 5. 点引用看原文定位；
@@ -706,7 +708,7 @@ docker-compose.yml               改造：新增 redis
 
 | # | 风险 | 应对 |
 |---|---|---|
-| 1 | Celery + 前端 + SSE 三线并行，16:00 前跑不通 | 启用降级：保留同步入库 + 标注无 processing 状态，优先保 SSE/Web/Compose |
+| 1 | Celery + 前端 + SSE 三线并行，16:00 前跑不通 | 启用降级：API 以 `CELERY_TASK_ALWAYS_EAGER=1` 启动、不起 worker，前端标注"同步模式"，优先保 SSE/Web/Compose |
 | 2 | Redis AOF 与讲义 §7.5 示例冲突 | 以 Celery 教程为准，用 AOF everysec；在部署文档说明差异 |
 | 3 | 性能优化没有真实瓶颈 | 允许"未改善、保留基线"，如实解释测量 |
 | 4 | 静态前端异机复现失败（写死地址） | 只用相对路径；验收要求另一组按 README 复现 |
@@ -722,6 +724,7 @@ docker-compose.yml               改造：新增 redis
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.8 | 2026-12-04 | **本地，待推送**。交叉检查后订正 9 处与契约不一致的措辞："登录"改为粘贴令牌（§一、演示脚本）；降级方式改为 eager 启动（§3.1、§十七）；结果文件名改 `_r1..r3`（§4.5、§12.2）；删去本仓库没有的 `X-Workspace-ID`（§6.2）；轮次与门控变量的说明（§9.2） |
 | v0.7 | 2026-12-04 | **本地，待推送**。把成员一到四的评审结论同步进执行计划：§4.2 接口表补两条上传路径、jobs retry 的幂等与 403、G4 联动；§4.3 补 500/503；§4.4 补 `chunk_id`、`message_id`、`usage.provider`、真实模型可选；§7 流程改为粘贴令牌 + 手填工作区；§10.1 成员一到四的任务卡按各自最新任务文件重写（M1-3 拆 a/b、M1-1 补 `/healthz` 与 500、M2-1/M2-3/M2-4、M3-3/4/5、M4-3，新增可选 M4-6） |
 | v0.6 | 2026-12-04 | **本地，待推送**。按成员五自身任务复核同步：§4.1 幂等键列名；§5.3 投递参数、任务本体改为调用现成的 `_index_new_version`、写明 `get_db()` 的提交点；§5.6 门控变量名；§8.3 `check_db` 14 张表、健康检查 `/healthz`；§10.1 成员五任务卡按契约 v1.7 重写；§14 `dev` 不直推（组长纯文档除外）。以 `00-波次0契约对齐.md` v1.7 为准 |
 | v0.5 | 2026-12-04 | **待推送**。按成员三《任务勘误清单》同步 6 处：§9.2 字段名 `latency_ms`、Token 用量不适用、引用不出数字；§4.5 `baseline_config.yaml` 追加顶层键；§10 依赖补 M4-1→M3-2、M3-1/M3-2 口径；§13 硬门槛 6 补 `07`。测量细则以 `00-波次0契约对齐.md` v1.6 §5 为准 |
