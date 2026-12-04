@@ -43,14 +43,17 @@
           </button>
         </div>
         <nav class="kb-list" id="kb-list" aria-label="知识库列表">
-          <div class="side-empty" id="kb-empty">粘贴令牌并填入工作区后加载知识库。</div>
+          <div class="side-empty" id="kb-empty">登录并选择工作区后加载知识库。</div>
         </nav>
 
         <div class="side-foot">
           <div class="side-foot-title">当前连接</div>
-          <div class="conn-row"><span>工作区</span><code class="mono" id="conn-workspace">—</code></div>
-          <div class="conn-row"><span>令牌</span><span class="badge neutral" id="conn-token">未设置</span></div>
-          <button class="btn btn-secondary btn-block btn-sm" id="switch-token-btn" type="button">更换令牌</button>
+          <select id="ws-switch" class="ws-switch" aria-label="切换工作区"></select>
+          <div class="conn-row">
+            <span>令牌</span><span class="badge neutral" id="conn-token">未设置</span>
+            <button class="btn btn-secondary btn-sm" id="switch-token-btn" type="button">退出登录</button>
+          </div>
+          <button class="btn btn-secondary btn-block btn-sm" id="members-btn" type="button" hidden>成员管理</button>
         </div>
       </aside>
 
@@ -79,12 +82,12 @@
               </div>
               <div>
                 <strong>上传文档</strong>
-                <p>支持 .md / .txt，单文件不超过 1MB。上传后由 worker 异步切片，状态实时更新。</p>
+                <p>支持 .pdf / .docx / .txt / .md / .html，单文件不超过 10MB。上传后由 worker 异步切片，状态实时更新。</p>
               </div>
             </div>
             <div class="upload-actions">
               <span class="file-name" id="file-name">未选择文件</span>
-              <input type="file" id="file-input" accept=".md,.txt" hidden>
+              <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md,.html,.htm" hidden>
               <button class="btn btn-secondary" id="choose-file" type="button" disabled>选择文件</button>
               <button class="btn btn-primary" id="upload-btn" type="button" disabled>开始上传</button>
             </div>
@@ -209,7 +212,7 @@
     </div>
   </div>
 
-  <!-- Mock 身份入口：粘贴预签发令牌 -->
+  <!-- 登录：账号（默认）或令牌（开发者入口） -->
   <div class="login-overlay" id="login-view">
     <div class="login-card">
       <div class="brand">
@@ -220,31 +223,82 @@
         </div>
       </div>
       <h1>进入工作区</h1>
-      <p>本仓库没有账号密码登录。请粘贴本机生成的访问令牌，并填入工作区 ID。</p>
-      <div class="field">
-        <label for="token-input">访问令牌</label>
-        <textarea id="token-input" placeholder="user_id.expire_at.signature" spellcheck="false" autocomplete="off"></textarea>
+      <div class="login-tabs" role="tablist" aria-label="登录方式">
+        <button class="login-tab active" data-login-mode="account" type="button">账号登录</button>
+        <button class="login-tab" data-login-mode="token" type="button">令牌（开发者入口）</button>
       </div>
-      <div class="field">
-        <label for="workspace-input">工作区 ID</label>
-        <input id="workspace-input" placeholder="11111111-1111-4111-8111-000000000001" spellcheck="false" autocomplete="off">
+
+      <div id="login-account">
+        <div class="field">
+          <label for="email-input">邮箱</label>
+          <input id="email-input" type="email" placeholder="you@example.com" spellcheck="false" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="password-input">密码</label>
+          <input id="password-input" type="password" placeholder="至少 8 个字符" autocomplete="current-password">
+        </div>
+        <div class="login-actions">
+          <button class="btn btn-primary" id="do-login" type="button">登录</button>
+          <button class="btn btn-secondary" id="do-register" type="button" title="用上面的邮箱和密码注册一个新账号">注册</button>
+        </div>
+      </div>
+
+      <div id="login-token" hidden>
+        <p class="login-hint">本机签发的令牌可直接使用；工作区 ID 可从成员管理里复制。</p>
+        <div class="field">
+          <label for="token-input">访问令牌</label>
+          <textarea id="token-input" placeholder="user_id.expire_at.signature" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+        <div class="field">
+          <label for="workspace-input">工作区 ID</label>
+          <input id="workspace-input" placeholder="11111111-1111-4111-8111-000000000001" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="field" id="workspace-pick" hidden>
+        <label for="workspace-select">工作区</label>
+        <select id="workspace-select"></select>
       </div>
       <p class="field-error" id="login-error" hidden></p>
-      <button class="btn btn-primary btn-block" id="enter-app" type="button">进入工作区</button>
-      <details>
-        <summary>如何生成令牌？</summary>
-        <code>uv run python scripts/issue_dev_token.py &lt;user_id&gt;</code>
-        <p>令牌有效期 1 小时，只存 sessionStorage，不写 localStorage。</p>
-      </details>
-      <p class="login-note">Mock 身份入口 · 开发环境使用</p>
+      <button class="btn btn-primary btn-block" id="enter-app" type="button" hidden>进入工作区</button>
+
+      <div class="login-new-ws">
+        <input id="new-ws-name" placeholder="新建工作区：输入名称" maxlength="100" autocomplete="off">
+        <button class="btn btn-secondary btn-sm" id="new-ws-btn" type="button" hidden>创建</button>
+      </div>
+      <p class="login-note">令牌只存 sessionStorage，有效期 1 小时</p>
     </div>
   </div>
+
+  <!-- 成员管理 -->
+  <dialog id="members-dialog">
+    <div class="dialog-head">
+      <h2>成员管理</h2>
+      <p id="members-subtitle"></p>
+    </div>
+    <div class="dialog-body">
+      <div class="member-list" id="member-list"></div>
+      <div class="member-add">
+        <input id="member-email" placeholder="对方已注册的邮箱" spellcheck="false" autocomplete="off">
+        <select id="member-role" aria-label="角色">
+          <option value="reader">读者</option>
+          <option value="contributor">贡献者</option>
+          <option value="admin">管理员</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="member-add-btn" type="button">邀请</button>
+      </div>
+      <p class="field-error" id="members-error" hidden></p>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-secondary" id="members-close" type="button">关闭</button>
+    </div>
+  </dialog>
 
   <!-- 新建知识库 -->
   <dialog id="kb-dialog">
     <div class="dialog-head">
       <h2>新建知识库</h2>
-      <p>创建后可在左侧列表中选择，并上传 .md / .txt 文档。</p>
+      <p>创建后可在左侧列表中选择，并上传 PDF / DOCX / TXT / MD / HTML 文档。</p>
     </div>
     <div class="dialog-body">
       <div class="field">
