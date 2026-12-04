@@ -1,7 +1,7 @@
-"""Day03 运行记录接口：查询状态、取消。
+"""Day03/Day04 运行记录接口：查询状态、取消。
 
-本轮取消是进程内"尽力而为"：只把运行标记为 cancelled，
-不会中断已经发出的模型请求；多实例下的跨进程取消属 Day4。
+Day04 取消分四层（契约 §6.3）：本接口 → 进程内 `threading.Event` → 生成循环逐 token 检查
+→ 终态落库。跨实例取消仍是已知限制（`02-SSE事件协议与取消.md` 登记）。
 """
 
 from uuid import UUID
@@ -13,6 +13,7 @@ from app import errors
 from app.auth.identity import Principal, get_principal
 from app.db import get_db
 from app.repositories import chat as chat_repo
+from app.services import chat as chat_service
 
 router = APIRouter(prefix="/agent-runs", tags=["agent-runs"])
 
@@ -43,4 +44,6 @@ async def cancel_run(
     if run["status"] in _TERMINAL:
         raise errors.conflict("运行已结束，不能取消")
 
+    # 先打进程内标志（生成循环逐 token 检查），再落库终态
+    chat_service.request_cancel(str(run_id))
     return chat_repo.update_run(conn, str(run_id), "cancelled", error_code="CANCELLED")
