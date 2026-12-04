@@ -1,4 +1,4 @@
-"""验证 Python 能连上数据库，并确认 Day02–Day04 共 14 张表与 pg_trgm 都就绪。"""
+"""验证 Python 能连上数据库，并确认 Day02–Day04 共 14 张表、pg_trgm 与 007/008 新增列都就绪。"""
 
 import os
 from pathlib import Path
@@ -60,4 +60,22 @@ with psycopg.connect(dsn) as conn, conn.cursor() as cur:
     cur.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
     if cur.fetchone() is None:
         raise SystemExit("缺少 pg_trgm 扩展（请执行 migrations/004_day03_trgm.sql）")
-    print(f"全部 {len(expected)} 张表与 pg_trgm 扩展齐全，数据库可用。")
+
+    # 007 / 008 不新建表，只加列：按列名校验，否则漏执行了也报"齐全"
+    cur.execute(
+        "SELECT table_name, column_name FROM information_schema.columns"
+        " WHERE table_schema='public' AND (table_name, column_name) IN"
+        " (('users','email'), ('users','password_hash'), ('indexed_chunks','embedding'))"
+    )
+    columns = {(r[0], r[1]) for r in cur.fetchall()}
+    if ("users", "email") not in columns or ("users", "password_hash") not in columns:
+        raise SystemExit(
+            "缺少 users.email / password_hash（请执行 migrations/007_auth_members.sql）"
+        )
+    if ("indexed_chunks", "embedding") not in columns:
+        raise SystemExit(
+            "缺少 indexed_chunks.embedding（请执行 migrations/008_chunk_embeddings.sql）"
+        )
+    print(
+        f"全部 {len(expected)} 张表、pg_trgm / vector 扩展与 007/008 的列齐全，数据库可用。"
+    )

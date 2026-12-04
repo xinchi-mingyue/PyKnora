@@ -37,7 +37,7 @@ BUDGET = {"max_duration_seconds": 90, "max_output_tokens": 2048, "max_evidence":
 # 问答链路的检索模式（M3-1）：keyword（默认，Day02 行为）/ trgm / fusion。
 # ⚠️ 证据分数阈值 EVIDENCE_MIN_SCORE 与模式绑定：换模式必须重新校准（见 06 §4.2）。
 _MODE_ENV = "CHAT_RETRIEVAL_MODE"
-_MODES = ("keyword", "trgm", "fusion")
+_MODES = ("keyword", "trgm", "fusion", "hybrid")
 
 # 取消标志（契约 B7/B8）：进程内、跨线程可见；跨实例失效。
 _CANCELS: dict[str, threading.Event] = {}

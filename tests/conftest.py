@@ -33,6 +33,12 @@ from fastapi.testclient import TestClient
 # 必须在 import app 之前设：eager 与否在每次投递时读环境变量。
 os.environ.setdefault("CELERY_TASK_ALWAYS_EAGER", "1")
 
+# Day02 遗留 N4：测试默认不算向量——既不让几百条已有用例依赖本机 ollama 在不在，
+# 也不让 .env 里的 EMBEDDING_ENABLED=1 改变它们的前提。
+# 直接赋值而不是 setdefault：测试结果不该随开发者终端的环境变量变化。
+# 需要"启用"的用例（tests/test_hybrid_retrieval.py）自己 monkeypatch，并注入向量、不发请求。
+os.environ["EMBEDDING_ENABLED"] = "0"
+
 from app.auth.identity import issue_token
 from app.main import app
 
