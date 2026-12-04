@@ -83,10 +83,10 @@ Day02 解决"知识与权限如何可靠管理"，Day03 回答"回答凭什么�
 
 | 表 | 关键字段 | 用途 |
 |---|---|---|
-| `ingestion_jobs` | `id`、`workspace_id`、`document_id`、`source_version_id`、`status`、`attempt_count`、`error_code`、`error_message`、`created_at`、`updated_at` | 异步入库任务登记与状态查询 |
+| `ingestion_jobs` | `id`、`workspace_id`、`document_id`、`document_version_id`、`status`、`attempt_count`、`error_code`、`error_message`、`created_at`、`updated_at` | 异步入库任务登记与状态查询（迁移 005 已合入 `dev`） |
 
 **约束与约定**：
-- 唯一约束 `(workspace_id, document_id, source_version_id)`：同一版本重复投递只累加 `attempt_count`；
+- 唯一约束 `(document_id, document_version_id)`：同一版本重复投递只累加 `attempt_count`；
 - `status` 取值：`queued`、`running`、`ready`、`failed`；瞬时错误在 Celery 内部退避重试，不反映到业务状态；
 - `updated_at` 在每个状态流转点维护，供"卡死任务"判定（方案 B）；
 - `ingestion_jobs.status` 是异步执行的记录；文档状态在 `document_versions.parse_status`（`documents` 表没有 `status` 列），worker 两个都更新；对外口径仍是 Day02 的 `pending / ready / failed`（内部 `processing` 折叠回 `pending`）；
@@ -156,7 +156,7 @@ PyKnora/
 │   │   ├── ingestion_service.py        待建 → 任务业务逻辑（幂等/落库/切代次）（成员五）
 │   │   └── （既有 chat_gateway / evidence / indexing / citations / search / document_versions）
 │   ├── repositories/
-│   │   ├── jobs.py                     待建 → IngestionJob 的 SQL（成员五）
+│   │   ├── jobs.py                     待建 → ingestion_jobs 的 SQL（成员五）
 │   │   └── （既有 chat / documents / indexing / knowledge_bases / memberships）
 │   ├── config.py / errors.py           已有 → 加 redis_url、celery_task_always_eager
 │   └── （本仓库无 migrate.py：迁移用 psql 手动应用，见 §8.3）
@@ -207,7 +207,7 @@ PyKnora/
 
 > **本仓库任务体没有 embedding**：参考仓库的"调 embedding → 写向量库"在本仓库不存在（Day03 决定不引入向量），worker 的事务外慢活是 解析 → 切片 → 写 indexed_chunks → 建新代次 → 切 active 指针。
 
-上传接口只做快事：事务内登记文档（processing）+ IngestionJob（queued）→ **事务提交后**投递任务 → 立刻返回。慢活由 worker 完成，前端轮询 `GET /jobs/{job_id}`。
+上传接口只做快事：事务内登记文档（processing）+ ingestion_jobs（queued）→ **事务提交后**投递任务 → 立刻返回。慢活由 worker 完成，前端轮询 `GET /jobs/{job_id}`。
 
 ### 5.2 学习路径：先做六个小实验（建议仓库外 `D:\celery-lab`）
 
@@ -229,8 +229,8 @@ PyKnora/
 - **文件位置**：Celery app + `ingest_document` 在 **`app/ingestion.py`**（与启动命令 `celery -A app.ingestion` 一致）；任务业务逻辑在 `app/services/ingestion_service.py`；SQL 在 `app/repositories/jobs.py`。
 - **配置**：`redis_url`、`celery_task_always_eager`（仅测试为 true，生产必须 false），加在 `app/config.py`。
 - **应用**：`Celery("pyknora", broker=...)`，`task_acks_late=True`、`task_ignore_result=True`、`broker_connection_retry_on_startup=True`。**不用 result backend**——状态全写 `ingestion_jobs`，因为 Celery backend 没有租户与权限概念。
-- **投递**：`enqueue_ingestion(workspace_id, document_id, source_version_id)`，确定性 `task_id=f"ingest-{document_id}-{source_version_id}"`，数据库事务提交后才投递。`_enqueue_or_fail` 在 broker 不可用时置 failed、写审计、返回 503（retryable），不假装成功。
-- **任务本体**：短事务 1（`SELECT ... FOR UPDATE` 锁行 + 幂等检查，同版本已入库返回 `"reused"`）→ 事务外慢活（解析 → 切片 → 写 chunks → 建代次）→ 短事务 2（再锁行复查，写版本与 chunks，旧代次置 superseded，仅当文档仍指向本来源版本时切 active）。**慢活绝不放在事务里**。
+- **投递**：`enqueue_ingestion(workspace_id, document_id, document_version_id)`，确定性 `task_id=f"ingest-{document_id}-{document_version_id}"`。**注意 `get_db()` 在请求结束后才 commit**：服务函数登记完版本与 job 后要显式 `conn.commit()`，再投递。`_enqueue_or_fail` 在 broker 不可用时置 failed、返回 503，不假装成功。
+- **任务本体**：worker 调用现成的 `_index_new_version(conn, kb, version_id, filename, content)`，不改它的签名。短事务 1（`SELECT ... FOR UPDATE` 锁行 + 取原文 + 幂等检查，版本已 ready 则返回 `"reused"`）→ 短事务 2（savepoint 包裹建索引）→ 失败则回滚 savepoint、写 `parse_status=failed` 与 job `failed`。本仓库没有外部慢调用，不强行拆"事务外慢活"（见契约 C5）。
 - **task_id 的真相**：相同 ID 不会让 Redis 丢弃重复消息，两条都会送达；最终防线是幂等检查 + 唯一约束，重复执行只返回 `"reused"`。
 
 ### 5.4 错误分类与状态机
@@ -260,7 +260,7 @@ queued → running → ready
 ### 5.6 测试策略
 
 - **默认 eager 模式**：`celery_task_always_eager=1`（经 `app/config.py` 环境变量注入），`apply_async` 在调用处同步执行，不需要 Redis/worker，可直接断言 chunks 落库。但它**跳过了 broker，不能证明异步链路正确**。
-- **真实 worker 端到端**：`tests/test_ingestion.py::test_redis_worker_end_to_end`，用子进程起真实 worker（`--pool=solo`），关 eager，上传后轮询数据库到 `ready`；受 `PYKNORA_TEST_REDIS=1` 环境门控。
+- **真实 worker 端到端**：`tests/test_ingestion.py::test_redis_worker_end_to_end`，用子进程起真实 worker（`--pool=solo`），关 eager，上传后轮询数据库到 `ready`；受 `TEST_REDIS=1` 环境门控，CI 里设了这个变量所以始终运行。
 - **必测四类**：重复投递同一版本 → `"reused"` 且只有一个版本；worker 崩溃重投 → 无重复 chunks；上传新版本后旧任务才完成 → 不覆盖 active 指针；broker 不可用 → 503 + failed + 可 retry。
 - **测试纪律不变**：全部测试连隔离库，**不连共享库 `pyknora`**；Celery worker 联调同理。
 
@@ -370,7 +370,7 @@ docker compose ps
 
 # 2. 迁移（本仓库没有 pyknora-migrate，按 README 的 psql 命令逐个应用）
 docker exec -i pyknora-db psql -U postgres -d pyknora < migrations/005_ingestion_jobs.sql
-uv run python scripts/check_db.py          # 13 表 + pg_trgm + ingestion_jobs 校验
+uv run python scripts/check_db.py          # 14 张表 + pg_trgm
 
 # 3. 环境
 uv sync
@@ -381,8 +381,8 @@ uv run uvicorn app.main:app --port 8000
 # 5. 启动 Celery worker（终端 2；Windows 必须 --pool=solo）
 uv run celery -A app.ingestion worker --pool=solo --loglevel=info
 
-# 6. 健康检查（本仓库真实端点 /healthz；没有则为 /health，以 main.py 实际路由为准）
-curl -i http://127.0.0.1:8000/health
+# 6. 健康检查（契约 A5：/healthz 做数据库就绪检查；/health 是纯存活探针，两者都保留）
+curl -i http://127.0.0.1:8000/healthz
 ```
 
 **容器健康 ≠ 应用健康**；排错先看 `docker compose logs` 与 API/worker 日志。
@@ -509,11 +509,11 @@ curl -i http://127.0.0.1:8000/health
 
 | # | 任务 | 产出 | 验收 | 时段 |
 |---|---|---|---|---|
-| M5-1 | **迁移 005** + `IngestionJob` 仓储 + jobs 两条接口 | `migrations/005_ingestion_jobs.sql`、`app/repositories/jobs.py`、`app/api/jobs.py` | 可重复执行；401/404 正确；与 G4 用例分开 | W1 |
-| M5-2 | Celery app（`app/ingestion.py`）+ `enqueue_ingestion` + `ingest_document`（eager 先跑通） | `app/ingestion.py`、`app/services/ingestion_service.py`、`app/config.py` | 重复投递返回 `"reused"`，只有一个版本 | W2 |
-| M5-3 | 真实 worker 端到端 + 故障注入（停 Redis → 503 → retry → ready） | `tests/test_ingestion.py`、`tests/test_jobs_api.py` | `PYKNORA_TEST_REDIS=1` 下通过 | W3 |
-| M5-4 | `docker-compose.yml` 改造（保留 postgres，新增 redis 加固 + AOF）+ README 启动命令 + 部署文档 | `docker-compose.yml`、`.env.example`、`docs/Day04/04-部署说明与故障排查.md` | 另一组按文档能复现；不删卷；共享库纪律写入 | W2–W3 |
-| M5-5 | CI、全量回归、E2E、9 份文档汇总、硬门槛自查、评审演示 | `.github/workflows/ci.yml`、`docs/Day04/` | 全绿；6 条门槛逐条有证据 | W4 |
+| M5-1 | 迁移 005 ✅ 已合入；`jobs` 仓储 + `GET /jobs/{id}`、`POST /jobs/{id}/retry`；`scripts/issue_dev_token.py` | `app/repositories/jobs.py`、`app/api/jobs.py`、`scripts/issue_dev_token.py` | 可重复执行；401/403/404 正确；活跃任务 retry 幂等返回；与 G4 用例分开 | W1 |
+| M5-2 | Celery app（`app/ingestion.py`）+ `enqueue_ingestion` + `ingest_document`（包 `_index_new_version`）；导入与加新版本两条路径都建 job、**显式 commit 后**投递；eager 先跑通 | `app/ingestion.py`、`app/services/ingestion_service.py`、`pyproject.toml` + `uv.lock` | 重复投递返回 `"reused"`，只有一个版本；eager 下 Day02 现有测试不改就过 | W2 |
+| M5-3 | 真实 worker 端到端 + 故障注入（停 Redis → 503 → 起 Redis → retry → ready） | `tests/test_ingestion.py`、`tests/test_jobs_api.py` | `TEST_REDIS=1` 下通过 | W3 |
+| M5-4 | `docker-compose.yml` 改造（`db` 服务不动，新增 redis 加固 + AOF）+ 前端同源托管（`app/main.py`，等 M1-1 合入后）+ `.env.example` + README 启动命令 + 部署文档 | `docker-compose.yml`、`app/main.py`、`.env.example`、`docs/Day04/04-部署说明与故障排查.md` | 另一组按文档能复现；不删卷；共享库纪律写入 | W2–W3 |
+| M5-5 | CI（加 redis 服务容器、`TEST_REDIS=1`）、全量回归、E2E、9 份文档汇总、硬门槛自查、检查点 tag、评审演示 | `.github/workflows/ci.yml`、`docs/Day04/` | 全绿；6 条门槛逐条有证据 | W4 |
 
 ### 10.2 关键路径与并行关系
 
@@ -589,7 +589,7 @@ app/api/jobs.py                  状态与重试
 app/api/agent_runs.py            已有，复用
 app/services/chat.py             管线事件流改造
 app/services/ingestion_service.py 任务业务逻辑
-app/repositories/jobs.py         IngestionJob SQL
+app/repositories/jobs.py         ingestion_jobs SQL
 app/config.py / errors.py        redis 配置、request_id
 frontend/                        原生静态页
 migrations/005_ingestion_jobs.sql
@@ -667,7 +667,7 @@ docker-compose.yml               改造：新增 redis
 | 项 | 约定 |
 |---|---|
 | 分支名 | `feature/day04-<模块>`，从 `dev` 切出，开工前 pull |
-| `dev` | 不设保护，可直推；push 前先 pull，CI 红 30 分钟内修或 revert |
+| `dev` | 不设保护，但**走 PR、CI 绿再合，不直推**；唯一例外是组长对 `docs/Day04/` 的纯文档修订；CI 红 30 分钟内修或 revert |
 | `master` | 保护：PR + `lint`/`test`/`gitleaks` + 分支最新；只接收 `dev` 整体合并 |
 | 禁止 | force push；`docker compose down -v` 当常规排错 |
 | 合并检查点 | 12:00、16:00，全量测试绿 + 分支最新 |
@@ -717,6 +717,7 @@ docker-compose.yml               改造：新增 redis
 | 版本 | 日期 | 改了什么 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 初稿：基于 Day04 讲义与 Celery 教程，按 Day03 计划风格生成；含本仓库适配差异、契约 v0.6、六步 Celery 实验落地、五人任务卡、时段对齐、9 份文档、六条硬门槛 |
+| v0.6 | 2026-12-04 | **本地，待推送**。按成员五自身任务复核同步：§4.1 幂等键列名；§5.3 投递参数、任务本体改为调用现成的 `_index_new_version`、写明 `get_db()` 的提交点；§5.6 门控变量名；§8.3 `check_db` 14 张表、健康检查 `/healthz`；§10.1 成员五任务卡按契约 v1.7 重写；§14 `dev` 不直推（组长纯文档除外）。以 `00-波次0契约对齐.md` v1.7 为准 |
 | v0.5 | 2026-12-04 | **待推送**。按成员三《任务勘误清单》同步 6 处：§9.2 字段名 `latency_ms`、Token 用量不适用、引用不出数字；§4.5 `baseline_config.yaml` 追加顶层键；§10 依赖补 M4-1→M3-2、M3-1/M3-2 口径；§13 硬门槛 6 补 `07`。测量细则以 `00-波次0契约对齐.md` v1.6 §5 为准 |
 | v0.4 | 2026-12-04 | 订正 §4.3 错误体示例：code 用本仓库的小写 `not_found`，不是讲义的 `RESOURCE_NOT_FOUND` |
 | v0.3 | 2026-12-04 | 按契约 v1.2 订正一处事实错误：文档状态在 `document_versions.parse_status`，不在 `documents.status`（§4.1）。其余以 `00-波次0契约对齐.md` v1.2 为准 |
