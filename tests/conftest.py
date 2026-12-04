@@ -98,6 +98,19 @@ def _dsn() -> str:
     raise RuntimeError("未找到 DATABASE_URL：请设置环境变量，或确认项目根目录存在 .env")
 
 
+# 共享库防呆（2026-12-04 误写事故后加）：目标是共享库 `pyknora` 时，在收集用例之前就中止，
+# 不让任何一条用例有机会连上去。放在 `_dsn()` 之后、任何夹具之前。
+# 没有配置连接串时不在这里报错：那样的环境下用例自己会报，或按各自的规则跳过。
+try:
+    _TARGET_DSN = _dsn()
+except RuntimeError:
+    _TARGET_DSN = ""
+if _TARGET_DSN:
+    from tests.db_guard import assert_not_shared_db
+
+    assert_not_shared_db(_TARGET_DSN)
+
+
 def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

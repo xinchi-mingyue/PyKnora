@@ -78,6 +78,10 @@ def test_ev03_object_mismatch_is_not_caught_by_rules():
 
     这条断言是**故意**的：它证明当前只有规则门控；语义充分性判别器（讲师 §6.3）
     上线后，应把本用例改成 INSUFFICIENT，并在 06 报告里同步。
+
+    2026-12-04 补充：试过用本机向量模型做判别，实测分不开——问题与证据的最大余弦相似度
+    在拒答题（0.675～0.711）与回答题（0.579～0.818）之间完全交织，任何阈值都会大量误拒。
+    依据见 eval/results/day05_semantic_gate_probe.json，所以缺口保留、用例不改。
     """
     decision = evidence.gate(
         [_hit("外部顾问的住宿按每晚 800 元报销。", score=0.5)],

@@ -178,7 +178,7 @@ for (;;) {
 | 网关抛异常 / 连接失败 / 5xx | 停止生成，保留已生成文字，落库 `status=failed`、`error_code=dependency_unavailable`，发 `run_failed` |
 | 检索 / 数据库异常 | 同样发 `run_failed(dependency_unavailable)`，不留"生成中" |
 | 空回答 / 引用全部失效 | 整体降级 `abstained`：落库固定拒答文案，发固定文案 token + `run_completed(abstained)`（流式下此前已发出的 token 由前端按终态替换展示） |
-| 超时 / 次数预算 | **未实现（SAFE-09）**。`run_started.budget` 只是展示常量 `{90s, 2048 tokens, 8 evidences}`，没有强制力 |
+| 超时 / 次数预算 | **已实现（2026-12-04 补齐 SAFE-09）**。`run_started.budget` 的三个上限 `{90s, 2048 tokens, 8 evidences}` 生效：超时或超量即停，已生成文字保留并落库（消息 `timed_out`），发 `run_failed`，`error.code=budget_exceeded`、`retryable=false`、`error.limit` 指明触发的是 `duration` 还是 `output_tokens`；取消优先于预算。可用环境变量 `CHAT_BUDGET_MAX_SECONDS` / `CHAT_BUDGET_MAX_OUTPUT_TOKENS` / `CHAT_BUDGET_MAX_EVIDENCE` 覆盖 |
 | 配置了真模型但不可用 | **不静默回退 stub**：直接 `run_failed(dependency_unavailable)`，避免误以为演示用的是真模型（契约 B8） |
 
 ---
@@ -244,7 +244,7 @@ data: {"run_id": "<run>", "status": "completed", "usage": {"provider": "stub", "
 |---|---|---|---|
 | 1 | 无心跳、无 `Last-Event-ID` 续传 | 长连接中断后不能从断点续传，只能重发问题 | Day5+；前端需处理"重新提问" |
 | 2 | 取消是进程内标志 | 多实例部署时跨实例取消失效 | 外置为 Redis/DB 标志，Day5+ |
-| 3 | 超时/次数预算未实现（SAFE-09） | `budget` 只是展示值 | 接 `RunBudget` 后由成员一补测试 |
+| 3 | 预算检查发生在两个片段之间（SAFE-09 已于 2026-12-04 实现） | 模型卡在一次调用上不返回时，预算拦不住 | 接真实模型时在网关层加调用超时；当前 stub 不受影响 |
 | 4 | 流式过程中引用校验失败无法"撤回"已发 token | 客户端会先看到部分文字，终态再整体替换为拒答 | 前端按终态渲染；文档已写明 |
 | 5 | 真模型未接入 | `provider=stub`，回答是模板拼接 | 可选增强（契约 B8），不影响本次验收 |
 

@@ -151,6 +151,31 @@ def get_citations(conn: Connection, message_id: str) -> list[dict]:
         return cur.fetchall()
 
 
+def find_deleted_versions(conn: Connection, version_ids: list[str]) -> set[str]:
+    """一批版本 ID 里，哪些已经不存在了（= 所属文档已被删除）。
+
+    判定依据（Day03 遗留补齐）：删除文档走 B4 四步，`document_versions` 的行会被真的删掉；
+    而给文档追加新版本只是让旧版本不再是 `current_version_id`，旧行还在。
+    所以"版本行不存在"恰好等价于"文档已删除"，不会把"更新了文档"误判成"删除了文档"。
+
+    非法 UUID 直接当作已删除：引用指向一个不存在的版本，与指向已删除的版本对读者是一回事。
+    """
+    if not version_ids:
+        return set()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT v AS id
+              FROM unnest(%s::text[]) AS v
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM document_versions dv WHERE dv.id::text = v
+             )
+            """,
+            (version_ids,),
+        )
+        return {row[0] for row in cur.fetchall()}
+
+
 def get_latest_citation_by_chunk(conn: Connection, chunk_id: str) -> dict | None:
     """按 chunk 查最近一条落库引用（读取端点做 quote_hash 复核用）。
 
