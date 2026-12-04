@@ -147,13 +147,15 @@ def test_fusion_df_switch_selects_expected_sql(monkeypatch):
 @pytest.mark.parametrize(
     "query",
     [
-        "住宿报销上限多少",          # 纯中文，候选词少
+        "住宿报销上限多少",  # 纯中文，候选词少
         "在同一单位连续干满十年的员工续签合同时可以要求签订哪种类型的劳动合同",  # 长问句，候选词最多
-        "婚假多少天",                # 3 字短问句，候选词极少
-        "公司注册资本是多少？",      # 含标点与"注册资本"这类低 df 词
+        "婚假多少天",  # 3 字短问句，候选词极少
+        "公司注册资本是多少？",  # 含标点与"注册资本"这类低 df 词
     ],
 )
-def test_fusion_df_fastpath_returns_identical_results(client, tokens, ids, monkeypatch, query):
+def test_fusion_df_fastpath_returns_identical_results(
+    client, tokens, ids, monkeypatch, query
+):
     """快路径与原 ILIKE 实现必须返回逐字段相同的结果。
 
     strpos(lower(a), lower(b)) > 0 与 a ILIKE '%'||b||'%' 在语义上等价，

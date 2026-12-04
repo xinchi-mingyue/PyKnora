@@ -264,6 +264,7 @@ def _fusion_df_sql() -> str:
     """按开关返回 df 抽词 SQL。做成函数而不是在调用处写三元式，便于测试替换开关。"""
     return _FUSION_DF_SQL_FAST if FUSION_DF_FASTPATH else _FUSION_DF_SQL
 
+
 # 召回用 ILIKE ANY（命中任一词即可），排序用融合分：
 #   score = w1 × (命中词数 / 词数) + w2 × similarity(整句)
 # 第一项是"问句里的信息有多少落在片段里"，分子分母都只看问句，不吃片段长度。
