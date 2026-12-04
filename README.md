@@ -194,6 +194,7 @@ from fastapi.staticfiles import StaticFiles
 
 app.mount("/static", StaticFiles(directory="frontend"), name="static")
 
+
 @app.get("/")
 def index():
     return FileResponse("frontend/index.html")
