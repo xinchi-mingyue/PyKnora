@@ -7,13 +7,14 @@
 import logging
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 
 import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import errors
@@ -29,6 +30,11 @@ from app.api import (
     search,
     workspaces,
 )
+from app.logging_setup import configure_logging, request_id_var
+
+# 日志格式必须在第一个 logger 真正输出之前装好；放在这里而不是 __main__，
+# 是为了 `uvicorn app.main:app` 与测试导入两条路径表现一致。
+configure_logging()
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +56,54 @@ def _request_id(request: Request) -> str:
 
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
-    """为每个请求分配可追踪的 X-Request-ID（契约 A4）。
+    """为每个请求分配可追踪的 X-Request-ID（契约 A4），并让它贯穿日志。
 
     合法入站值原样沿用，否则生成 UUID4；响应头回填，错误体由处理器追加。
+
+    同时往 `request.state` 放两样东西供下游使用：
+    - `request_id`：SSE 生成器在响应返回后才开始跑，那时已离开本函数的栈，
+      必须靠显式传参（见 conversations.create_message），否则日志里会是 `rid=-`。
+    - `request_started_at`：问答链路的 TTFT 要从**请求进入**算起，而不是从
+      "检索开始"算——用户感受到的等待包含建运行、鉴权、查会话这些步骤。
     """
     incoming = request.headers.get("X-Request-ID", "")
     request_id = incoming if _REQUEST_ID_RE.fullmatch(incoming) else str(uuid.uuid4())
     request.state.request_id = request_id
+    request.state.request_started_at = time.perf_counter()
+    request_id_var.set(request_id)
 
-    response = await call_next(request)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        # 交给 unhandled_exception_handler 收口；这里只保证异常也有访问日志
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        logger.exception(
+            "http method=%s path=%s status=500 elapsed_ms=%d",
+            request.method,
+            request.url.path,
+            elapsed_ms,
+        )
+        raise
+
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    # StreamingResponse 的 elapsed_ms 只到"响应头就绪"，body 还在后面流式发送。
+    # 那一截的真实耗时由 chat 的 run 日志（total_ms）给出，这里标 stream=true 以免误读。
+    #
+    # 不能只靠 isinstance：BaseHTTPMiddleware 的 call_next 返回的是内部包装类，
+    # 原始的 StreamingResponse 判断不到（实测 SSE 请求被记成 stream=False）。
+    streaming = isinstance(response, StreamingResponse) or response.headers.get(
+        "content-type", ""
+    ).startswith("text/event-stream")
+    logger.info(
+        "http method=%s path=%s status=%d elapsed_ms=%d stream=%s",
+        request.method,
+        request.url.path,
+        response.status_code,
+        elapsed_ms,
+        streaming,
+    )
+
     response.headers["X-Request-ID"] = request_id
     return response
 
