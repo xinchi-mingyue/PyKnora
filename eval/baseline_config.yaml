@@ -2,13 +2,21 @@
 # Day03 基线配置快照（M3 / T7）
 #
 # 用途
-#   任何一次"优化前后对比"开始之前，先核对本文件。凡是与这里不一致的数字，
-#   不许放进同一张表比较。硬门槛 4 要求的"基线与候选可复现"，靠的就是这份快照。
+#   任何一次"优化前后对比"开始之前，先跑一条命令：python -m eval.baseline
+#   凡是与这里不一致的数字，不许放进同一张表比较。硬门槛 4 要求的"基线与候选
+#   可复现"，靠的就是这份快照 + 一次机械复核。
 #
-# 一个必须说清的限制
-#   本文件目前**不被任何程序读取**——run_eval.py 只吃命令行参数，仓库也没装 pyyaml。
-#   它是人工核对用的快照，不是"改了它就会生效"的开关。
-#   真正的校验靠 §checks 里那几条命令，它们比对的是文件哈希与库里的实际行数。
+# 谁在读它（v1.3 起）
+#   eval/baseline.py 读取本文件并执行 §checks 六条检查，任一 FAIL 退出码 1。
+#   它不做通用 YAML 解析——仓库没有 pyyaml，加依赖要改 uv.lock（会被镜像源改写），
+#   代价大于收益。它只按行首顶级键切块、在块内抽白名单里的少数值；抽不到就抛
+#   BaselineError 并指出缺哪个键，不会返回 None 让下游静默通过。
+#   **所以：改本文件的键名，必须同步改 eval/baseline.py 的抽取规则。**
+#
+# 一个仍然成立的分工
+#   run_eval.py / run_answer_eval.py 依旧只吃命令行参数与环境变量——本文件是
+#   "复核用的契约"，不是"改了就会生效"的开关。v1.3 只改了"谁来读"，没让它
+#   变成配置文件。
 #
 # 负责人
 #   Day03-执行计划.md §4.4 目录表标注"成员三"；同一文件 §5.1 的 M5-3 把本文件
@@ -17,11 +25,11 @@
 # ============================================================================
 
 meta:
-  version: v1.2
+  version: v1.3
   created_at: "2026-12-03T17:26:00+08:00"
-  updated_at: "2026-12-04T15:32:00+08:00"
+  updated_at: "2026-12-06T21:30:00+08:00"
   owner: 成员三
-  supersedes: v1.0
+  supersedes: v1.2
   change_note: >
     v1.0 记的 commit 是 e5c8f01，但那个提交里没有 trgm/fusion 分支
     （run_eval.py 写着「--mode trgm 尚未实现，本轮按 keyword 跑」），
@@ -32,6 +40,14 @@ meta:
     三段语料 / stub / top_k / 两个 active 代次 / 统一 fusion）；retrieval
     补 keyword_terms 的 modes、ordering、score_semantics 三处，并更正
     min_score 的生效范围。原九键结构未动。
+
+    v1.3（2026-12-06）：本文件从「人工快照」变成「机械可校验」。新增
+    eval/baseline.py 读它并跑六条检查（比原五条多一条「配置内部交叉一致」，
+    把 day04 段重复记录的三处一致性问题从人眼盯变成代码断言）；§checks 每项
+    加 check 字段，与代码里的 Check.key 一一对应。同时修掉两条旧命令本身的坑：
+    语料那条用 corpus/*.md 通配会把 README.md 也算进去、查库那条硬编码
+    -d pyknora 与评测实际所连的库不一致。**所有冻结值与 v1.2 完全相同，
+    本次只改「谁来读」，不改「读到的值」。**
 
 # ---------------------------------------------------------------------------
 # 代码版本
@@ -236,21 +252,65 @@ day04:
     dataset.sha256 + corpus[].sha256 + index_generations.chunks 三件为准。
 
 # ---------------------------------------------------------------------------
-# 校验（改完任何一项，逐条跑一遍）
+# 校验（v1.3 起一条命令跑完，不再逐条手工敲）
+#   python -m eval.baseline           打表；任一 FAIL 退出码 1
+#   python -m eval.baseline --json    机器可读，供 CI 消费
+#   python -m eval.baseline --strict  库不可用（SKIP）也算失败，CI 用这个
+#
+# manual_cmd 只作人工复核的等价命令，程序不执行它——真值以
+# eval/baseline.py 里的断言为准。check 字段与代码里的 Check.key 一一对应，
+# 改名字要两边一起改（改漏了会抽不到键并报 BaselineError，不会静默放过）。
 # ---------------------------------------------------------------------------
 checks:
-  - name: 评测集未被改动
-    cmd: sha256sum eval/rag_eval_set.json
+  - check: config
+    name: 配置内部交叉一致
+    expect: >
+      day04.dataset.sha256 == dataset.sha256；day04.corpus == corpus.files；
+      day04.top_k == retrieval.top_k；day04.retrieval_mode ∈ retrieval.modes；
+      day04.model == environment.generation_model；
+      breakdown 三项之和 == dataset.total
+    why: >
+      v1.2 的注释到处写着「改一处必须改两处」，但没人真会去比。这段重复
+      记录一旦漂移，基线与候选就不在同一候选集上，而表面数字仍然好看。
+  - check: dataset
+    name: 评测集未被改动
+    manual_cmd: sha256sum eval/rag_eval_set.json
     expect: f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c
-  - name: 语料未被改动
-    cmd: sha256sum eval/corpus/*.md
-    expect: 三个哈希与 corpus.files 逐条一致
-  - name: 三份结果与本配置同源（commit + dataset sha）
-    cmd: python -c "import json;[print(f, json.load(open('eval/results/'+f))['meta']['commit'][:12], json.load(open('eval/results/'+f))['meta']['dataset_sha256'][:12]) for f in ('baseline_keyword_65c2308.json','candidate_trgm.json','candidate_fusion.json')]"
+  - check: corpus
+    name: 语料未被改动
+    manual_cmd: 按 corpus.files 逐个 sha256sum（不要用 corpus/*.md 通配）
+    expect: 三份语料哈希与 corpus.files 逐条一致
+    why: >
+      v1.2 写的是 sha256sum eval/corpus/*.md，会输出四行——目录里还有一份
+      README.md 不在 corpus.files 里。那条命令的输出永远无法与「三个哈希」
+      逐条对上，这正是它不可机械执行的具体表现。
+  - check: results
+    name: 三份基准结果与本配置同源
+    manual_cmd: >
+      python -c "import json;[print(f,
+      json.load(open('eval/results/'+f))['meta']['commit'][:12],
+      json.load(open('eval/results/'+f))['meta']['dataset_sha256'][:12])
+      for f in ('baseline_keyword_65c2308.json','candidate_trgm.json',
+      'candidate_fusion.json')]"
     expect: 三行都是 65c23081a45d 与 f3012893edbc
-  - name: 库里片段数对得上
-    cmd: docker exec pyknora-db psql -U postgres -d pyknora -t -A -c "select count(*) from indexed_chunks where generation_id in (select id from index_generations where kb_id::text like 'cccccccc%')"
-    expect: "225"
-  - name: trgm 扩展在位
-    cmd: docker exec pyknora-db psql -U postgres -d pyknora -t -A -c "select extversion from pg_extension where extname='pg_trgm'"
+    why: >
+      唯一能挡住「换了数据集却拿旧结果对比」的一条。must_not_cite 里那份
+      baseline_keyword.json 会被这条判为不同源（实测 meta.commit=1d1148a）。
+  - check: db
+    name: 两个 active 代次与片段数
+    manual_cmd: >
+      docker exec pyknora-db psql -U postgres -d <DATABASE_URL 指向的库>
+      -t -A -c "select count(*) from indexed_chunks
+      where generation_id in (select id from index_generations
+      where kb_id::text like 'cccccccc%')"
+    expect: 两个代次均 active，137 + 88 = 225
+    why: >
+      v1.2 硬编码 -d pyknora（共享库），但评测与测试跑在隔离库 pyknora_test。
+      校验查共享库、结论出自隔离库，两边各自漂移也看不出来。现在跟随
+      DATABASE_URL，报出来的片段数才是评测真正用到的那一批。
+  - check: ext
+    name: trgm 扩展在位
+    manual_cmd: >
+      docker exec pyknora-db psql -U postgres -d <同上>
+      -t -A -c "select extversion from pg_extension where extname='pg_trgm'"
     expect: "1.6"
