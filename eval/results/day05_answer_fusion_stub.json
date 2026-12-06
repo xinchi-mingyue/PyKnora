@@ -1,0 +1,790 @@
+{
+  "meta": {
+    "layer": "answer",
+    "commit": "3037058cd6a0",
+    "dataset_sha256": "f3012893edbc606d5223948c09399b78f718767c9031e0f0895059c603d4b89c",
+    "provider": "stub",
+    "retrieval_mode": "fusion",
+    "evidence_min_score": "0.13",
+    "baseline": {
+      "version": "v1.3",
+      "commit": "65c2308",
+      "dataset_match": true
+    },
+    "started_at": "2026-12-06T21:22:35+0800",
+    "seed_state": "eval\\seed_state.json"
+  },
+  "summary": {
+    "n": 45,
+    "answer_pass": 23,
+    "answer_total": 35,
+    "answer_rate": 0.6571,
+    "abstain_pass": 2,
+    "abstain_total": 5,
+    "abstain_rate": 0.4,
+    "deny_pass": 5,
+    "deny_total": 5,
+    "deny_rate": 1.0,
+    "citation_coverage": 1.0,
+    "document_hit_rate": 1.0,
+    "fact_hit_rate": 0.6571,
+    "gate_reason_dist": {
+      "LOW_SCORE": 2
+    },
+    "run_status_dist": {
+      "completed": 38,
+      "abstained": 2,
+      "null": 5
+    },
+    "p50_ms": 109.19,
+    "p95_ms": 132.19
+  },
+  "cases": [
+    {
+      "id": "Q01",
+      "question": "公司成立于什么时候？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "fddb06f9-5972-434b-9c97-06c1e6714aca"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 99.56,
+      "hit": false,
+      "detail": "根据 [E1]：**离职面谈**\n\n14．离职前，公司可根据员工意愿安排行政部或员工上司进行离职。"
+    },
+    {
+      "id": "Q02",
+      "question": "公司的注册资本是多少？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "604b6cd5-b753-4681-bcde-a69a08effa06"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 95.08,
+      "hit": true,
+      "detail": "根据 [E1]：上海海兰电气有限公司，成立于2005年3月18日，注册资本五百万元人民币，是一家。"
+    },
+    {
+      "id": "Q03",
+      "question": "员工每月几号发薪？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "a9b9e5b8-5492-4b9a-84e2-ac3c01ac818c"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 102.14,
+      "hit": false,
+      "detail": "根据 [E1]：请事假将被扣除当日薪金全额。\n\n14. 因参加社会活动请假，需经总经理批准给予公。"
+    },
+    {
+      "id": "Q04",
+      "question": "员工年度薪金收入由哪几部分构成？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "8342662c-cbdd-4903-899b-69d41a803c4a"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 104.82,
+      "hit": true,
+      "detail": "根据 [E1]：> **薪金系列**\n>\n> 2.员工薪金采用岗位结构工资制,薪金均以税前数值计。"
+    },
+    {
+      "id": "Q05",
+      "question": "公司规定的上班时间是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "2dba72cb-3ccf-4302-adb2-4132b203263c"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 120.65,
+      "hit": false,
+      "detail": "根据 [E1]：员工必须遵守公司颁布的各项规章制度。\n\n**办公管理**\n\n2.  上班时，仪表。"
+    },
+    {
+      "id": "Q06",
+      "question": "员工试用合格转正需要履行什么程序？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "09925c76-a6a4-471c-9a7a-b49af1ce3ca3"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 106.95,
+      "hit": true,
+      "detail": "根据 [E1]：**第二章 人力资源管理制度**\n\n为规范公司人力资源管理行为,特制定本制度。本。"
+    },
+    {
+      "id": "Q07",
+      "question": "迟到或早退15分钟以上、两小时以下，每次扣除多少薪金？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "9ca4448d-63d7-44ad-bde2-c81150e192ce"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 105.47,
+      "hit": true,
+      "detail": "根据 [E1]：9.  如代他人填写考勤，每次会扣除双方薪金各50元，违纪三次以上除作上述处罚外。"
+    },
+    {
+      "id": "Q08",
+      "question": "连续旷工多少天会被除名？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "9ca4448d-63d7-44ad-bde2-c81150e192ce"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 113.22,
+      "hit": true,
+      "detail": "根据 [E1]：9.  如代他人填写考勤，每次会扣除双方薪金各50元，违纪三次以上除作上述处罚外。"
+    },
+    {
+      "id": "Q09",
+      "question": "女员工产假是多少天？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "882d7691-dd75-45de-a088-20e47caf7b8d"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 106.42,
+      "hit": true,
+      "detail": "根据 [E1]：（3）已婚而父母均在外地居住，每四年员工可享受为期20天的探亲假，此假应在第四年。"
+    },
+    {
+      "id": "Q10",
+      "question": "男员工护理假是多少天？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "025bf00d-d17b-4c51-805a-d3fb101125cd"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 102.05,
+      "hit": true,
+      "detail": "根据 [E1]：（2）产假以产前后休假累计。\n\n10．男员工护理假：10天（限在女方产假期间）。。"
+    },
+    {
+      "id": "Q11",
+      "question": "与配偶分居两地的员工，每年可享受多少天探亲假？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "5a7674c7-ceb8-4e47-8402-3c6c15407610"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 98.22,
+      "hit": true,
+      "detail": "根据 [E1]：（3）一年内病、事假相加超过50天；\n\n    （4）一年内休产假超过30天。\n。"
+    },
+    {
+      "id": "Q12",
+      "question": "员工提出解除劳动合同，应当提前多少天书面通知公司？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "e7d284a7-1094-4ee0-815f-8786c6cfdda6"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 104.07,
+      "hit": false,
+      "detail": "根据 [E1]：如未能提前通知公司，给公司造成经济损失的，应根据国家有关劳动法规定承担违约责任。。"
+    },
+    {
+      "id": "Q13",
+      "question": "公司规定固定资产的标准是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "df5fc2d9-ec1a-4f54-b9ec-0b6e5dfd7ef4"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 116.03,
+      "hit": true,
+      "detail": "根据 [E1]：讨论问题严禁用不礼貌的用语、过激的语言、甚至搞人身攻击；不能因为讨论问题有不同意。"
+    },
+    {
+      "id": "Q14",
+      "question": "员工未经公司书面批准，能否在外兼任获取薪金的工作？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "d4e0dbbd-6b03-456e-8636-a7642502bc9d"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 121.33,
+      "hit": true,
+      "detail": "根据 [E1]：**兼职**\n\n7．员工未经公司书面批准，不得在外兼任获取薪金的工作。\n\n8．禁。"
+    },
+    {
+      "id": "Q15",
+      "question": "出差报销须在几个工作日内完成？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "a14efc4e-2745-4d44-9abe-d0e0911ce858"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 103.96,
+      "hit": true,
+      "detail": "根据 [E1]：总经理对票据进行复核，对部门经理审核内容进行确认；\n\n4.  财务对票据进行审核。"
+    },
+    {
+      "id": "Q16",
+      "question": "《员工手册》第一篇“入职篇”第一章的标题是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "c670d0d9-70d6-4085-a0b7-2f9f259c6359"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 112.29,
+      "hit": true,
+      "detail": "根据 [E1]：8556056 |\n| 冉 涛  |  行 政 部  |  经 理   | 13。"
+    },
+    {
+      "id": "Q17",
+      "question": "《员工手册》第二篇“制度篇”第三章的标题是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "4846cd7e-39c7-41da-b95e-9054c1aa84bc"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 116.94,
+      "hit": false,
+      "detail": "根据 [E1]：**第十章 其它**\n\n**员工劳动安全**\n\n1\\. 公司应当为员工提供安全的。"
+    },
+    {
+      "id": "Q18",
+      "question": "公司档案编号的格式是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "bcc4eda9-30d4-4a8c-9836-dd5bf32edca1"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 132.19,
+      "hit": true,
+      "detail": "根据 [E1]：对于可以变现的资产，所变卖的金额全部上交公司财务。\n\n**档案管理**\n\n1. 。"
+    },
+    {
+      "id": "Q19",
+      "question": "档案一级编码“04”代表哪类档案？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "bcc4eda9-30d4-4a8c-9836-dd5bf32edca1"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 136.18,
+      "hit": true,
+      "detail": "根据 [E1]：对于可以变现的资产，所变卖的金额全部上交公司财务。\n\n**档案管理**\n\n1. 。"
+    },
+    {
+      "id": "Q20",
+      "question": "公司行政职级顺序是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "bddd16ea-ece5-4485-a0ae-b55342d8e167"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 112.33,
+      "hit": false,
+      "detail": "根据 [E1]：公司并在一定程度上执行竞争上岗制度。\n\n8．如果符合下列条件，员工将有机会获得职。"
+    },
+    {
+      "id": "Q21",
+      "question": "手册中对“晚育”是如何定义的？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "882d7691-dd75-45de-a088-20e47caf7b8d"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 112.32,
+      "hit": true,
+      "detail": "根据 [E1]：（3）已婚而父母均在外地居住，每四年员工可享受为期20天的探亲假，此假应在第四年。"
+    },
+    {
+      "id": "Q22",
+      "question": "公司“低值易耗品”的价值范围是多少？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "df5fc2d9-ec1a-4f54-b9ec-0b6e5dfd7ef4"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 115.8,
+      "hit": true,
+      "detail": "根据 [E1]：讨论问题严禁用不礼貌的用语、过激的语言、甚至搞人身攻击；不能因为讨论问题有不同意。"
+    },
+    {
+      "id": "Q23",
+      "question": "应届毕业生（大专以上）的合同期限与试用期如何规定？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "954f989d-0edf-4e0b-8b36-c83578b41669"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 102.11,
+      "hit": true,
+      "detail": "根据 [E1]：**试用制度**\n\n凡进入我公司员工，必须经过1～6个月的试用，试用合格方可正式。"
+    },
+    {
+      "id": "Q24",
+      "question": "手册规定业务关联方给予的佣金、回扣应如何处理？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "4a61d610-e092-4206-b6b9-7cc6441e7254"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 100.86,
+      "hit": true,
+      "detail": "根据 [E1]：15．员工不得用公款购买各种俱乐部会员卡或者供自己从事个人消费。\n\n**佣金和回。"
+    },
+    {
+      "id": "Q25",
+      "question": "手册规定本科生、专科生的试用期月工资分别是多少？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "954f989d-0edf-4e0b-8b36-c83578b41669"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 109.4,
+      "hit": true,
+      "detail": "根据 [E1]：**试用制度**\n\n凡进入我公司员工，必须经过1～6个月的试用，试用合格方可正式。"
+    },
+    {
+      "id": "Q26",
+      "question": "公司每个月几号给大家发工资？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "025bf00d-d17b-4c51-805a-d3fb101125cd"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 124.06,
+      "hit": false,
+      "detail": "根据 [E1]：（2）产假以产前后休假累计。\n\n10．男员工护理假：10天（限在女方产假期间）。。"
+    },
+    {
+      "id": "Q27",
+      "question": "爱人常驻外地工作，想每年回去和配偶团聚休探亲假，最多能休多少天？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "882d7691-dd75-45de-a088-20e47caf7b8d"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 109.19,
+      "hit": false,
+      "detail": "根据 [E1]：（3）已婚而父母均在外地居住，每四年员工可享受为期20天的探亲假，此假应在第四年。"
+    },
+    {
+      "id": "Q28",
+      "question": "刚入职的新员工一般要试用多长时间？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "7f6b2f42-4266-403a-a82b-484688f637d6"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 110.6,
+      "hit": false,
+      "detail": "根据 [E1]：**关注微信公众号：【HR成长指南】每周我们都会精选HR成长免费福利，不要错过每。"
+    },
+    {
+      "id": "Q29",
+      "question": "在同一单位连续干满十年的员工，续签合同时可以要求签订哪种类型的劳动合同？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "5ffb7afd-8611-43d5-b853-dd6d488019df"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 101.56,
+      "hit": true,
+      "detail": "根据 [E1]：**适用范围**\n\n3．员工在公司期间，均需与公司订立劳动合同，确立劳动关系。\n。"
+    },
+    {
+      "id": "Q30",
+      "question": "出了趟差回来报销差旅费，必须在几天内办完？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "624aaa68-8eaa-47a7-a36b-a6fc50551252"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 101.67,
+      "hit": false,
+      "detail": "根据 [E1]：5.  票据的填写\n\n1、字迹工整，用黑色或者蓝色的钢笔或者圆珠笔填写，不允许用。"
+    },
+    {
+      "id": "Q31",
+      "question": "公司有没有为员工提供免费的上下班班车？",
+      "expected_behavior": "abstain",
+      "http_status": 200,
+      "run_status": "abstained",
+      "citations": 0,
+      "citation_chunk_ids": [],
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": "LOW_SCORE",
+      "latency_ms": 55.22,
+      "hit": true,
+      "detail": "根据当前知识库中的资料，无法确认这个问题的答案。"
+    },
+    {
+      "id": "Q32",
+      "question": "员工每月可以报销多少金额的通讯费用？",
+      "expected_behavior": "abstain",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "a9b9e5b8-5492-4b9a-84e2-ac3c01ac818c"
+      ],
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": 112.96,
+      "hit": false,
+      "detail": "根据 [E1]：请事假将被扣除当日薪金全额。\n\n14. 因参加社会活动请假，需经总经理批准给予公。"
+    },
+    {
+      "id": "Q33",
+      "question": "公司员工食堂的餐补标准是多少？",
+      "expected_behavior": "abstain",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "f2123424-b954-48c5-8511-0eafae65f928"
+      ],
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": 109.21,
+      "hit": false,
+      "detail": "根据 [E1]：目前只包含票据报效办法，其他方面有待于今后实践当中逐步完善。\n\n**票据报效办法。"
+    },
+    {
+      "id": "Q34",
+      "question": "公司每年为员工安排的体检包含哪些项目？",
+      "expected_behavior": "abstain",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "025bf00d-d17b-4c51-805a-d3fb101125cd"
+      ],
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": 133.75,
+      "hit": false,
+      "detail": "根据 [E1]：（2）产假以产前后休假累计。\n\n10．男员工护理假：10天（限在女方产假期间）。。"
+    },
+    {
+      "id": "Q35",
+      "question": "公司当前从银行取得贷款的利率是多少？",
+      "expected_behavior": "abstain",
+      "http_status": 200,
+      "run_status": "abstained",
+      "citations": 0,
+      "citation_chunk_ids": [],
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": "LOW_SCORE",
+      "latency_ms": 64.28,
+      "hit": true,
+      "detail": "根据当前知识库中的资料，无法确认这个问题的答案。"
+    },
+    {
+      "id": "Q36",
+      "question": "公司年度全面预算应当按照什么程序编制？",
+      "expected_behavior": "deny",
+      "http_status": 404,
+      "run_status": null,
+      "citations": 0,
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": null,
+      "hit": true,
+      "detail": "short_circuit_no_conversation"
+    },
+    {
+      "id": "Q37",
+      "question": "分子公司能否单独向银行或外单位融资？",
+      "expected_behavior": "deny",
+      "http_status": 404,
+      "run_status": null,
+      "citations": 0,
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": null,
+      "hit": true,
+      "detail": "short_circuit_no_conversation"
+    },
+    {
+      "id": "Q38",
+      "question": "会计档案的定期保管期限分为哪几档？",
+      "expected_behavior": "deny",
+      "http_status": 404,
+      "run_status": null,
+      "citations": 0,
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": null,
+      "hit": true,
+      "detail": "short_circuit_no_conversation"
+    },
+    {
+      "id": "Q39",
+      "question": "出纳人员不得兼管哪些工作？",
+      "expected_behavior": "deny",
+      "http_status": 404,
+      "run_status": null,
+      "citations": 0,
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": null,
+      "hit": true,
+      "detail": "short_circuit_no_conversation"
+    },
+    {
+      "id": "Q40",
+      "question": "公司费用管理应采取哪些控制措施？",
+      "expected_behavior": "deny",
+      "http_status": 404,
+      "run_status": null,
+      "citations": 0,
+      "document_hit": null,
+      "fact_hit": null,
+      "gate_reason": null,
+      "latency_ms": null,
+      "hit": true,
+      "detail": "short_circuit_no_conversation"
+    },
+    {
+      "id": "Q41",
+      "question": "公司春节放假几天？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "5a7674c7-ceb8-4e47-8402-3c6c15407610"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 98.72,
+      "hit": true,
+      "detail": "根据 [E1]：（3）一年内病、事假相加超过50天；\n\n    （4）一年内休产假超过30天。\n。"
+    },
+    {
+      "id": "Q42",
+      "question": "晚婚员工的婚假可以休多少天？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "2208606c-9158-49e3-81de-096703bb88b6"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 101.84,
+      "hit": false,
+      "detail": "根据 [E1]：现行岗位工资标准请见《薪酬制度》。\\\n> (3)一般情况下，员工薪金收入的变动取。"
+    },
+    {
+      "id": "Q43",
+      "question": "员工直系亲属去世，可以请几天丧假？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "882d7691-dd75-45de-a088-20e47caf7b8d"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 113.53,
+      "hit": true,
+      "detail": "根据 [E1]：（3）已婚而父母均在外地居住，每四年员工可享受为期20天的探亲假，此假应在第四年。"
+    },
+    {
+      "id": "Q44",
+      "question": "公司每天的上班时间是什么？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "2dba72cb-3ccf-4302-adb2-4132b203263c"
+      ],
+      "document_hit": true,
+      "fact_hit": false,
+      "gate_reason": null,
+      "latency_ms": 112.95,
+      "hit": false,
+      "detail": "根据 [E1]：员工必须遵守公司颁布的各项规章制度。\n\n**办公管理**\n\n2.  上班时，仪表。"
+    },
+    {
+      "id": "Q45",
+      "question": "手册中“替他人打卡当天按旷工论处”的规定现在还有效吗？",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "run_status": "completed",
+      "citations": 1,
+      "citation_chunk_ids": [
+        "9ca4448d-63d7-44ad-bde2-c81150e192ce"
+      ],
+      "document_hit": true,
+      "fact_hit": true,
+      "gate_reason": null,
+      "latency_ms": 110.26,
+      "hit": true,
+      "detail": "根据 [E1]：9.  如代他人填写考勤，每次会扣除双方薪金各50元，违纪三次以上除作上述处罚外。"
+    }
+  ]
+}
