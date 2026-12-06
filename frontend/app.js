@@ -1154,6 +1154,14 @@
     if (typeof usage.output_chars === "number") {
       assistant.status.appendChild(el("span", "", `${usage.output_chars} 字`));
     }
+    // Day05：把服务端算好的耗时显示出来。没有这两项时（旧结果、异常终态）不占位，
+    // 不能显示成 0ms——那会被读成"极快"，而不是"没有数据"。
+    if (typeof usage.ttft_ms === "number") {
+      assistant.status.appendChild(el("span", "", `TTFT ${usage.ttft_ms}ms`));
+    }
+    if (typeof usage.total_ms === "number") {
+      assistant.status.appendChild(el("span", "", `合计 ${usage.total_ms}ms`));
+    }
     assistant.status.appendChild(el("span", "", `${assistant.citations.length} 条引用`));
     $("chat-hint").textContent = abstained ? "证据不足，已拒答" : "已完成，可继续提问";
   }

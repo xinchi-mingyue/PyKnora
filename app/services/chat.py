@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -24,10 +25,13 @@ from psycopg import Connection
 
 from app import errors
 from app.auth.identity import Principal
+from app.logging_setup import request_id_var
 from app.repositories import chat as chat_repo
 from app.repositories import indexing
 from app.services import evidence
 from app.services.chat_gateway import ABSTAIN_MESSAGE, ChatGateway, get_gateway
+
+logger = logging.getLogger(__name__)
 
 _TOP_K = 5
 
@@ -209,16 +213,54 @@ def _persist_message(
     )
 
 
+def _begin_clock(started_at: float | None) -> float:
+    """确定本次运行的计时起点。
+
+    `perf_counter()` 在各进程的起点不同，跨进程传进来的值不可比。所以只接受
+    "过去 5 分钟之内"的值，超出范围一律退回当前时刻——宁可少算前面一小段，
+    也不要让 total_ms 变成一个荒谬的大数、把整张统计表带偏。
+    """
+    now = time.perf_counter()
+    if started_at is not None and 0 <= now - started_at < 300:
+        return started_at
+    return now
+
+
 def _finish_run(
     conn: Connection,
     run_id: str,
     status: str,
     usage: dict,
     error_code: str | None = None,
+    *,
+    t_begin: float | None = None,
 ) -> dict:
-    return chat_repo.update_run(
-        conn, run_id, status, error_code=error_code, usage=usage
+    """落库终态，并打一行带 request_id 的 run 日志。
+
+    `total_ms` 在这里统一算，而不是六个终态分支各算一次：这里是所有出口的
+    汇合点，放在别处漏掉任何一条，"总耗时"的统计就会永久缺一块。
+
+    `usage` 是**原地写入**：调用方之后 yield 的 `run_completed` 带的是同一个
+    dict 引用，事件流里也就自然带上了 total_ms，不必再复制一次。
+    """
+    if t_begin is not None:
+        usage["total_ms"] = int((time.perf_counter() - t_begin) * 1000)
+
+    run = chat_repo.update_run(conn, run_id, status, error_code=error_code, usage=usage)
+    logger.info(
+        "run status=%s run_id=%s ttft_ms=%s generation_ms=%s total_ms=%s "
+        "retrieval_ms=%s mode=%s gate_reason=%s evidence=%s",
+        status,
+        run_id,
+        usage.get("ttft_ms"),
+        usage.get("generation_ms"),
+        usage.get("total_ms"),
+        usage.get("retrieval_ms"),
+        usage.get("retrieval_mode"),
+        usage.get("gate_reason"),
+        usage.get("evidence_count"),
     )
+    return run
 
 
 def stream_events(
@@ -230,11 +272,24 @@ def stream_events(
     mode: str | None = None,
     gateway: ChatGateway | None = None,
     budget: RunBudget | None = None,
+    started_at: float | None = None,
+    request_id: str | None = None,
 ) -> Iterator[RunEvent]:
     """执行一次可信问答，按真实发生顺序产出事件（契约 B2/B3/B4）。
 
     `budget` 不传时读环境变量（默认 90 秒 / 2048 片段 / 8 条证据）。
+
+    `started_at` 是 HTTP 请求进入时的 `perf_counter()`，由中间件经
+    `request.state.request_started_at` 传下来。不传则从本函数开始算——
+    TTFT 的起点因此可以选：端到端（含鉴权/建运行）或仅服务端管线。
+
+    `request_id` 用于 SSE：生成器在响应返回后才迭代，中间件的 ContextVar
+    此刻未必还在，显式再设一次，流式过程中的日志才带得上同一条 ID。
     """
+    if request_id:
+        request_id_var.set(request_id)
+
+    t_begin = _begin_clock(started_at)
     gateway = gateway or get_gateway()
     budget = budget or RunBudget.from_env()
     conversation = chat_repo.get_conversation(conn, str(conversation_id))
@@ -270,7 +325,12 @@ def stream_events(
             usage = {**usage, "error_code": "dependency_unavailable"}
             message = _persist_message(conn, str(conversation_id), run_id, "", "failed")
             _finish_run(
-                conn, run_id, "failed", usage, error_code="dependency_unavailable"
+                conn,
+                run_id,
+                "failed",
+                usage,
+                error_code="dependency_unavailable",
+                t_begin=t_begin,
             )
             conn.commit()
             yield RunEvent(
@@ -302,11 +362,17 @@ def stream_events(
         # 1. 证据门控：无候选 / 低分 / 关键事实缺失 → 不生成（契约 B4.5）
         decision = evidence.gate(hits, content)
         if not decision.allowed:
-            usage = {**usage, "gate_reason": decision.reason}
+            usage = {
+                **usage,
+                "gate_reason": decision.reason,
+                # 拒答也记 TTFT：用户等的是"屏幕上出字"，固定文案同样是首段输出。
+                # 不记的话，"没有证据的问题"这一类就永远没有 ttft 数据，统计时缺一半样本。
+                "ttft_ms": int((time.perf_counter() - t_begin) * 1000),
+            }
             message = _persist_message(
                 conn, str(conversation_id), run_id, ABSTAIN_MESSAGE, "abstained"
             )
-            _finish_run(conn, run_id, "abstained", usage)
+            _finish_run(conn, run_id, "abstained", usage, t_begin=t_begin)
             conn.commit()
             yield RunEvent("token", {"text": ABSTAIN_MESSAGE})
             yield RunEvent(
@@ -326,6 +392,9 @@ def stream_events(
         cancelled = False
         exceeded: str | None = None  # 触发的上限：duration / output_tokens
         failure: Exception | None = None
+        # 首个片段的时刻 = TTFT 的终点。判定放在"取到片段"这一刻而不是 yield
+        # 之后：yield 会把控制权交给消费者，那之后的时间属于网络与客户端。
+        first_piece_at: float | None = None
         try:
             for piece in gateway.iter_tokens(content, hits):
                 if cancel_event.is_set():
@@ -337,19 +406,32 @@ def stream_events(
                 if len(parts) >= budget.max_output_tokens:
                     exceeded = "output_tokens"
                     break
+                if first_piece_at is None:
+                    first_piece_at = time.perf_counter()
                 parts.append(piece)
                 yield RunEvent("token", {"text": piece})
         except Exception as exc:  # noqa: BLE001 - 网关异常保留已生成文字
             failure = exc
 
         text = "".join(parts)
+        generated_end = time.perf_counter()
+
+        # 三个耗时的关系：total = ttft + generation + 收尾（校验/落库/发事件）。
+        # 没有产出任何片段时（首片段前就取消或失败）不写这两个键，而不是写 0——
+        # 0 会被平均值算成"极快"，缺失才是事实。
+        timings: dict = {}
+        if first_piece_at is not None:
+            timings = {
+                "ttft_ms": int((first_piece_at - t_begin) * 1000),
+                "generation_ms": int((generated_end - first_piece_at) * 1000),
+            }
 
         if cancelled:
-            usage = {**usage, "output_chars": len(text)}
+            usage = {**usage, "output_chars": len(text), **timings}
             message = _persist_message(
                 conn, str(conversation_id), run_id, text, "cancelled"
             )
-            _finish_run(conn, run_id, "cancelled", usage)
+            _finish_run(conn, run_id, "cancelled", usage, t_begin=t_begin)
             conn.commit()
             yield RunEvent(
                 "run_cancelled",
@@ -366,11 +448,19 @@ def stream_events(
                 "output_chars": len(text),
                 "error_code": "budget_exceeded",
                 "budget_exceeded": exceeded,
+                **timings,
             }
             message = _persist_message(
                 conn, str(conversation_id), run_id, text, "timed_out"
             )
-            _finish_run(conn, run_id, "timed_out", usage, error_code="budget_exceeded")
+            _finish_run(
+                conn,
+                run_id,
+                "timed_out",
+                usage,
+                error_code="budget_exceeded",
+                t_begin=t_begin,
+            )
             conn.commit()
             yield RunEvent(
                 "run_failed",
@@ -397,6 +487,7 @@ def stream_events(
                 **usage,
                 "output_chars": len(text),
                 "error_code": "dependency_unavailable",
+                **timings,
             }
             message = _persist_message(
                 conn, str(conversation_id), run_id, text, "failed"
@@ -407,6 +498,7 @@ def stream_events(
                 "failed",
                 usage,
                 error_code="dependency_unavailable",
+                t_begin=t_begin,
             )
             conn.commit()
             yield RunEvent(
@@ -431,11 +523,14 @@ def stream_events(
                 **usage,
                 "gate_reason": "NO_VALID_CITATION",
                 "output_chars": len(text),
+                # 文字已经生成过，用户早就看到首段了 —— 沿用生成时的 TTFT，
+                # 不在这里重新计时，否则"拒答"会显得比"回答"还慢。
+                **timings,
             }
             message = _persist_message(
                 conn, str(conversation_id), run_id, ABSTAIN_MESSAGE, "abstained"
             )
-            _finish_run(conn, run_id, "abstained", usage)
+            _finish_run(conn, run_id, "abstained", usage, t_begin=t_begin)
             conn.commit()
             yield RunEvent("token", {"text": ABSTAIN_MESSAGE})
             yield RunEvent(
@@ -455,8 +550,8 @@ def stream_events(
         )
         chat_repo.add_citations(conn, message["id"], check.citations)
         stored = chat_repo.get_citations(conn, message["id"])
-        usage = {**usage, "output_chars": len(text)}
-        run = _finish_run(conn, run_id, "completed", usage)
+        usage = {**usage, "output_chars": len(text), **timings}
+        run = _finish_run(conn, run_id, "completed", usage, t_begin=t_begin)
         conn.commit()  # 终态事件发出前必须已落库（断网后仍可查）
 
         hit_by_chunk = {hit["chunk_id"]: hit for hit in hits}
@@ -486,6 +581,9 @@ def answer(
     conversation: dict,
     content: str,
     gateway: ChatGateway | None = None,
+    *,
+    started_at: float | None = None,
+    request_id: str | None = None,
 ) -> dict:
     """同步入口：消费同一个事件流，组装成 Day03 的 JSON 形状（契约 B1/B7）。"""
     parts: list[str] = []
@@ -499,6 +597,8 @@ def answer(
         content=content,
         principal=principal,
         gateway=gateway,
+        started_at=started_at,
+        request_id=request_id,
     ):
         if event.type == "token":
             parts.append(event.data["text"])

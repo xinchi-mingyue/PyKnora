@@ -128,6 +128,11 @@ async def create_message(
 
     await _ensure_kbs_readable(conn, principal, conversation)
 
+    # 计时起点与追踪 ID 都取自中间件放进 request.state 的值：TTFT 要从请求
+    # 进入算起（含鉴权、依赖解析、查会话），request_id 要让 SSE 生成器也带上。
+    started_at = getattr(request.state, "request_started_at", None)
+    request_id = getattr(request.state, "request_id", None)
+
     if _wants_stream(request, body):
 
         def event_stream():
@@ -136,6 +141,8 @@ async def create_message(
                 conversation_id=str(cid),
                 content=body.content,
                 principal=principal,
+                started_at=started_at,
+                request_id=request_id,
             )
             for sequence, event in enumerate(events, start=1):
                 yield _sse(event, sequence)
@@ -146,7 +153,14 @@ async def create_message(
             headers=_SSE_HEADERS,
         )
 
-    return chat_service.answer(conn, principal, conversation, body.content)
+    return chat_service.answer(
+        conn,
+        principal,
+        conversation,
+        body.content,
+        started_at=started_at,
+        request_id=request_id,
+    )
 
 
 @router.get(
